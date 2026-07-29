@@ -14,7 +14,7 @@ type FormattableMethods = {
  * A set of methods that decompose the {@link FormattableString} into a string and
  * an array of [entities](https://core.telegram.org/bots/api#messageentity) for further sending to the Telegram Bot API
  *
- * @codegenerated from Telegram Bot API 10.0
+ * @codegenerated from Telegram Bot API 10.2
  */
 export const FormattableMap: FormattableMethods = {
 	sendMessage: (params) => {
@@ -380,6 +380,143 @@ export const FormattableMap: FormattableMethods = {
 			params.result.input_message_content.message_text =
 				params.result.input_message_content.message_text.text;
 		}
+		if (
+			"input_message_content" in params.result &&
+			params.result.input_message_content !== undefined &&
+			"rich_message" in params.result.input_message_content &&
+			params.result.input_message_content.rich_message.blocks?.length
+		)
+			params.result.input_message_content.rich_message.blocks =
+				params.result.input_message_content.rich_message.blocks.map(
+					(x) =>
+						"animation" in x &&
+						"caption" in x.animation &&
+						isFormattableString(x.animation.caption)
+							? {
+									...x,
+									animation: {
+										...x.animation,
+										caption: x.animation.caption.text,
+										caption_entities:
+											x.animation.caption.entities,
+									},
+								}
+							: x,
+				);
+		if (
+			"input_message_content" in params.result &&
+			params.result.input_message_content !== undefined &&
+			"rich_message" in params.result.input_message_content &&
+			params.result.input_message_content.rich_message.blocks?.length
+		)
+			params.result.input_message_content.rich_message.blocks =
+				params.result.input_message_content.rich_message.blocks.map(
+					(x) =>
+						"audio" in x &&
+						"caption" in x.audio &&
+						isFormattableString(x.audio.caption)
+							? {
+									...x,
+									audio: {
+										...x.audio,
+										caption: x.audio.caption.text,
+										caption_entities:
+											x.audio.caption.entities,
+									},
+								}
+							: x,
+				);
+		if (
+			"input_message_content" in params.result &&
+			params.result.input_message_content !== undefined &&
+			"rich_message" in params.result.input_message_content &&
+			params.result.input_message_content.rich_message.blocks?.length
+		)
+			params.result.input_message_content.rich_message.blocks =
+				params.result.input_message_content.rich_message.blocks.map(
+					(x) =>
+						"photo" in x &&
+						"caption" in x.photo &&
+						isFormattableString(x.photo.caption)
+							? {
+									...x,
+									photo: {
+										...x.photo,
+										caption: x.photo.caption.text,
+										caption_entities:
+											x.photo.caption.entities,
+									},
+								}
+							: x,
+				);
+		if (
+			"input_message_content" in params.result &&
+			params.result.input_message_content !== undefined &&
+			"rich_message" in params.result.input_message_content &&
+			params.result.input_message_content.rich_message.blocks?.length
+		)
+			params.result.input_message_content.rich_message.blocks =
+				params.result.input_message_content.rich_message.blocks.map(
+					(x) =>
+						"video" in x &&
+						"caption" in x.video &&
+						isFormattableString(x.video.caption)
+							? {
+									...x,
+									video: {
+										...x.video,
+										caption: x.video.caption.text,
+										caption_entities:
+											x.video.caption.entities,
+									},
+								}
+							: x,
+				);
+		if (
+			"input_message_content" in params.result &&
+			params.result.input_message_content !== undefined &&
+			"rich_message" in params.result.input_message_content &&
+			params.result.input_message_content.rich_message.blocks?.length
+		)
+			params.result.input_message_content.rich_message.blocks =
+				params.result.input_message_content.rich_message.blocks.map(
+					(x) =>
+						"voice_note" in x &&
+						"caption" in x.voice_note &&
+						isFormattableString(x.voice_note.caption)
+							? {
+									...x,
+									voice_note: {
+										...x.voice_note,
+										caption: x.voice_note.caption.text,
+										caption_entities:
+											x.voice_note.caption.entities,
+									},
+								}
+							: x,
+				);
+		if (
+			"input_message_content" in params.result &&
+			params.result.input_message_content !== undefined &&
+			"rich_message" in params.result.input_message_content &&
+			params.result.input_message_content.rich_message.media?.length
+		)
+			params.result.input_message_content.rich_message.media =
+				params.result.input_message_content.rich_message.media.map(
+					(x) =>
+						"caption" in x.media &&
+						isFormattableString(x.media.caption)
+							? {
+									...x,
+									media: {
+										...x.media,
+										caption: x.media.caption.text,
+										caption_entities:
+											x.media.caption.entities,
+									},
+								}
+							: x,
+				);
 		return params;
 	},
 	sendGift: (params) => {
@@ -431,6 +568,143 @@ export const FormattableMap: FormattableMethods = {
 			params.result.input_message_content.message_text =
 				params.result.input_message_content.message_text.text;
 		}
+		if (
+			"input_message_content" in params.result &&
+			params.result.input_message_content !== undefined &&
+			"rich_message" in params.result.input_message_content &&
+			params.result.input_message_content.rich_message.blocks?.length
+		)
+			params.result.input_message_content.rich_message.blocks =
+				params.result.input_message_content.rich_message.blocks.map(
+					(x) =>
+						"animation" in x &&
+						"caption" in x.animation &&
+						isFormattableString(x.animation.caption)
+							? {
+									...x,
+									animation: {
+										...x.animation,
+										caption: x.animation.caption.text,
+										caption_entities:
+											x.animation.caption.entities,
+									},
+								}
+							: x,
+				);
+		if (
+			"input_message_content" in params.result &&
+			params.result.input_message_content !== undefined &&
+			"rich_message" in params.result.input_message_content &&
+			params.result.input_message_content.rich_message.blocks?.length
+		)
+			params.result.input_message_content.rich_message.blocks =
+				params.result.input_message_content.rich_message.blocks.map(
+					(x) =>
+						"audio" in x &&
+						"caption" in x.audio &&
+						isFormattableString(x.audio.caption)
+							? {
+									...x,
+									audio: {
+										...x.audio,
+										caption: x.audio.caption.text,
+										caption_entities:
+											x.audio.caption.entities,
+									},
+								}
+							: x,
+				);
+		if (
+			"input_message_content" in params.result &&
+			params.result.input_message_content !== undefined &&
+			"rich_message" in params.result.input_message_content &&
+			params.result.input_message_content.rich_message.blocks?.length
+		)
+			params.result.input_message_content.rich_message.blocks =
+				params.result.input_message_content.rich_message.blocks.map(
+					(x) =>
+						"photo" in x &&
+						"caption" in x.photo &&
+						isFormattableString(x.photo.caption)
+							? {
+									...x,
+									photo: {
+										...x.photo,
+										caption: x.photo.caption.text,
+										caption_entities:
+											x.photo.caption.entities,
+									},
+								}
+							: x,
+				);
+		if (
+			"input_message_content" in params.result &&
+			params.result.input_message_content !== undefined &&
+			"rich_message" in params.result.input_message_content &&
+			params.result.input_message_content.rich_message.blocks?.length
+		)
+			params.result.input_message_content.rich_message.blocks =
+				params.result.input_message_content.rich_message.blocks.map(
+					(x) =>
+						"video" in x &&
+						"caption" in x.video &&
+						isFormattableString(x.video.caption)
+							? {
+									...x,
+									video: {
+										...x.video,
+										caption: x.video.caption.text,
+										caption_entities:
+											x.video.caption.entities,
+									},
+								}
+							: x,
+				);
+		if (
+			"input_message_content" in params.result &&
+			params.result.input_message_content !== undefined &&
+			"rich_message" in params.result.input_message_content &&
+			params.result.input_message_content.rich_message.blocks?.length
+		)
+			params.result.input_message_content.rich_message.blocks =
+				params.result.input_message_content.rich_message.blocks.map(
+					(x) =>
+						"voice_note" in x &&
+						"caption" in x.voice_note &&
+						isFormattableString(x.voice_note.caption)
+							? {
+									...x,
+									voice_note: {
+										...x.voice_note,
+										caption: x.voice_note.caption.text,
+										caption_entities:
+											x.voice_note.caption.entities,
+									},
+								}
+							: x,
+				);
+		if (
+			"input_message_content" in params.result &&
+			params.result.input_message_content !== undefined &&
+			"rich_message" in params.result.input_message_content &&
+			params.result.input_message_content.rich_message.media?.length
+		)
+			params.result.input_message_content.rich_message.media =
+				params.result.input_message_content.rich_message.media.map(
+					(x) =>
+						"caption" in x.media &&
+						isFormattableString(x.media.caption)
+							? {
+									...x,
+									media: {
+										...x.media,
+										caption: x.media.caption.text,
+										caption_entities:
+											x.media.caption.entities,
+									},
+								}
+							: x,
+				);
 		return params;
 	},
 	savePreparedInlineMessage: (params) => {
@@ -454,6 +728,143 @@ export const FormattableMap: FormattableMethods = {
 			params.result.input_message_content.message_text =
 				params.result.input_message_content.message_text.text;
 		}
+		if (
+			"input_message_content" in params.result &&
+			params.result.input_message_content !== undefined &&
+			"rich_message" in params.result.input_message_content &&
+			params.result.input_message_content.rich_message.blocks?.length
+		)
+			params.result.input_message_content.rich_message.blocks =
+				params.result.input_message_content.rich_message.blocks.map(
+					(x) =>
+						"animation" in x &&
+						"caption" in x.animation &&
+						isFormattableString(x.animation.caption)
+							? {
+									...x,
+									animation: {
+										...x.animation,
+										caption: x.animation.caption.text,
+										caption_entities:
+											x.animation.caption.entities,
+									},
+								}
+							: x,
+				);
+		if (
+			"input_message_content" in params.result &&
+			params.result.input_message_content !== undefined &&
+			"rich_message" in params.result.input_message_content &&
+			params.result.input_message_content.rich_message.blocks?.length
+		)
+			params.result.input_message_content.rich_message.blocks =
+				params.result.input_message_content.rich_message.blocks.map(
+					(x) =>
+						"audio" in x &&
+						"caption" in x.audio &&
+						isFormattableString(x.audio.caption)
+							? {
+									...x,
+									audio: {
+										...x.audio,
+										caption: x.audio.caption.text,
+										caption_entities:
+											x.audio.caption.entities,
+									},
+								}
+							: x,
+				);
+		if (
+			"input_message_content" in params.result &&
+			params.result.input_message_content !== undefined &&
+			"rich_message" in params.result.input_message_content &&
+			params.result.input_message_content.rich_message.blocks?.length
+		)
+			params.result.input_message_content.rich_message.blocks =
+				params.result.input_message_content.rich_message.blocks.map(
+					(x) =>
+						"photo" in x &&
+						"caption" in x.photo &&
+						isFormattableString(x.photo.caption)
+							? {
+									...x,
+									photo: {
+										...x.photo,
+										caption: x.photo.caption.text,
+										caption_entities:
+											x.photo.caption.entities,
+									},
+								}
+							: x,
+				);
+		if (
+			"input_message_content" in params.result &&
+			params.result.input_message_content !== undefined &&
+			"rich_message" in params.result.input_message_content &&
+			params.result.input_message_content.rich_message.blocks?.length
+		)
+			params.result.input_message_content.rich_message.blocks =
+				params.result.input_message_content.rich_message.blocks.map(
+					(x) =>
+						"video" in x &&
+						"caption" in x.video &&
+						isFormattableString(x.video.caption)
+							? {
+									...x,
+									video: {
+										...x.video,
+										caption: x.video.caption.text,
+										caption_entities:
+											x.video.caption.entities,
+									},
+								}
+							: x,
+				);
+		if (
+			"input_message_content" in params.result &&
+			params.result.input_message_content !== undefined &&
+			"rich_message" in params.result.input_message_content &&
+			params.result.input_message_content.rich_message.blocks?.length
+		)
+			params.result.input_message_content.rich_message.blocks =
+				params.result.input_message_content.rich_message.blocks.map(
+					(x) =>
+						"voice_note" in x &&
+						"caption" in x.voice_note &&
+						isFormattableString(x.voice_note.caption)
+							? {
+									...x,
+									voice_note: {
+										...x.voice_note,
+										caption: x.voice_note.caption.text,
+										caption_entities:
+											x.voice_note.caption.entities,
+									},
+								}
+							: x,
+				);
+		if (
+			"input_message_content" in params.result &&
+			params.result.input_message_content !== undefined &&
+			"rich_message" in params.result.input_message_content &&
+			params.result.input_message_content.rich_message.media?.length
+		)
+			params.result.input_message_content.rich_message.media =
+				params.result.input_message_content.rich_message.media.map(
+					(x) =>
+						"caption" in x.media &&
+						isFormattableString(x.media.caption)
+							? {
+									...x,
+									media: {
+										...x.media,
+										caption: x.media.caption.text,
+										caption_entities:
+											x.media.caption.entities,
+									},
+								}
+							: x,
+				);
 		return params;
 	},
 	editMessageText: (params) => {
@@ -461,6 +872,112 @@ export const FormattableMap: FormattableMethods = {
 			params.entities = params.text.entities;
 			params.text = params.text.text;
 		}
+		if (
+			params.rich_message !== undefined &&
+			params.rich_message.blocks?.length
+		)
+			params.rich_message.blocks = params.rich_message.blocks.map((x) =>
+				"animation" in x &&
+				"caption" in x.animation &&
+				isFormattableString(x.animation.caption)
+					? {
+							...x,
+							animation: {
+								...x.animation,
+								caption: x.animation.caption.text,
+								caption_entities: x.animation.caption.entities,
+							},
+						}
+					: x,
+			);
+		if (
+			params.rich_message !== undefined &&
+			params.rich_message.blocks?.length
+		)
+			params.rich_message.blocks = params.rich_message.blocks.map((x) =>
+				"audio" in x &&
+				"caption" in x.audio &&
+				isFormattableString(x.audio.caption)
+					? {
+							...x,
+							audio: {
+								...x.audio,
+								caption: x.audio.caption.text,
+								caption_entities: x.audio.caption.entities,
+							},
+						}
+					: x,
+			);
+		if (
+			params.rich_message !== undefined &&
+			params.rich_message.blocks?.length
+		)
+			params.rich_message.blocks = params.rich_message.blocks.map((x) =>
+				"photo" in x &&
+				"caption" in x.photo &&
+				isFormattableString(x.photo.caption)
+					? {
+							...x,
+							photo: {
+								...x.photo,
+								caption: x.photo.caption.text,
+								caption_entities: x.photo.caption.entities,
+							},
+						}
+					: x,
+			);
+		if (
+			params.rich_message !== undefined &&
+			params.rich_message.blocks?.length
+		)
+			params.rich_message.blocks = params.rich_message.blocks.map((x) =>
+				"video" in x &&
+				"caption" in x.video &&
+				isFormattableString(x.video.caption)
+					? {
+							...x,
+							video: {
+								...x.video,
+								caption: x.video.caption.text,
+								caption_entities: x.video.caption.entities,
+							},
+						}
+					: x,
+			);
+		if (
+			params.rich_message !== undefined &&
+			params.rich_message.blocks?.length
+		)
+			params.rich_message.blocks = params.rich_message.blocks.map((x) =>
+				"voice_note" in x &&
+				"caption" in x.voice_note &&
+				isFormattableString(x.voice_note.caption)
+					? {
+							...x,
+							voice_note: {
+								...x.voice_note,
+								caption: x.voice_note.caption.text,
+								caption_entities: x.voice_note.caption.entities,
+							},
+						}
+					: x,
+			);
+		if (
+			params.rich_message !== undefined &&
+			params.rich_message.media?.length
+		)
+			params.rich_message.media = params.rich_message.media.map((x) =>
+				"caption" in x.media && isFormattableString(x.media.caption)
+					? {
+							...x,
+							media: {
+								...x.media,
+								caption: x.media.caption.text,
+								caption_entities: x.media.caption.entities,
+							},
+						}
+					: x,
+			);
 		return params;
 	},
 	editMessageCaption: (params) => {
@@ -497,6 +1014,30 @@ export const FormattableMap: FormattableMethods = {
 			);
 		return params;
 	},
+	editEphemeralMessageText: (params) => {
+		if (isFormattableString(params.text)) {
+			params.entities = params.text.entities;
+			params.text = params.text.text;
+		}
+		return params;
+	},
+	editEphemeralMessageMedia: (params) => {
+		if (
+			"caption" in params.media &&
+			isFormattableString(params.media.caption)
+		) {
+			params.media.caption_entities = params.media.caption.entities;
+			params.media.caption = params.media.caption.text;
+		}
+		return params;
+	},
+	editEphemeralMessageCaption: (params) => {
+		if (isFormattableString(params.caption)) {
+			params.caption_entities = params.caption.entities;
+			params.caption = params.caption.text;
+		}
+		return params;
+	},
 	sendSticker: (params) => {
 		if (
 			params.reply_parameters !== undefined &&
@@ -507,6 +1048,197 @@ export const FormattableMap: FormattableMethods = {
 				params.reply_parameters.quote.entities;
 			params.reply_parameters.quote = params.reply_parameters.quote.text;
 		}
+		return params;
+	},
+	sendRichMessage: (params) => {
+		if (
+			params.reply_parameters !== undefined &&
+			"quote" in params.reply_parameters &&
+			isFormattableString(params.reply_parameters.quote)
+		) {
+			params.reply_parameters.quote_entities =
+				params.reply_parameters.quote.entities;
+			params.reply_parameters.quote = params.reply_parameters.quote.text;
+		}
+		if (params.rich_message.blocks?.length)
+			params.rich_message.blocks = params.rich_message.blocks.map((x) =>
+				"animation" in x &&
+				"caption" in x.animation &&
+				isFormattableString(x.animation.caption)
+					? {
+							...x,
+							animation: {
+								...x.animation,
+								caption: x.animation.caption.text,
+								caption_entities: x.animation.caption.entities,
+							},
+						}
+					: x,
+			);
+		if (params.rich_message.blocks?.length)
+			params.rich_message.blocks = params.rich_message.blocks.map((x) =>
+				"audio" in x &&
+				"caption" in x.audio &&
+				isFormattableString(x.audio.caption)
+					? {
+							...x,
+							audio: {
+								...x.audio,
+								caption: x.audio.caption.text,
+								caption_entities: x.audio.caption.entities,
+							},
+						}
+					: x,
+			);
+		if (params.rich_message.blocks?.length)
+			params.rich_message.blocks = params.rich_message.blocks.map((x) =>
+				"photo" in x &&
+				"caption" in x.photo &&
+				isFormattableString(x.photo.caption)
+					? {
+							...x,
+							photo: {
+								...x.photo,
+								caption: x.photo.caption.text,
+								caption_entities: x.photo.caption.entities,
+							},
+						}
+					: x,
+			);
+		if (params.rich_message.blocks?.length)
+			params.rich_message.blocks = params.rich_message.blocks.map((x) =>
+				"video" in x &&
+				"caption" in x.video &&
+				isFormattableString(x.video.caption)
+					? {
+							...x,
+							video: {
+								...x.video,
+								caption: x.video.caption.text,
+								caption_entities: x.video.caption.entities,
+							},
+						}
+					: x,
+			);
+		if (params.rich_message.blocks?.length)
+			params.rich_message.blocks = params.rich_message.blocks.map((x) =>
+				"voice_note" in x &&
+				"caption" in x.voice_note &&
+				isFormattableString(x.voice_note.caption)
+					? {
+							...x,
+							voice_note: {
+								...x.voice_note,
+								caption: x.voice_note.caption.text,
+								caption_entities: x.voice_note.caption.entities,
+							},
+						}
+					: x,
+			);
+		if (params.rich_message.media?.length)
+			params.rich_message.media = params.rich_message.media.map((x) =>
+				"caption" in x.media && isFormattableString(x.media.caption)
+					? {
+							...x,
+							media: {
+								...x.media,
+								caption: x.media.caption.text,
+								caption_entities: x.media.caption.entities,
+							},
+						}
+					: x,
+			);
+		return params;
+	},
+	sendRichMessageDraft: (params) => {
+		if (params.rich_message.blocks?.length)
+			params.rich_message.blocks = params.rich_message.blocks.map((x) =>
+				"animation" in x &&
+				"caption" in x.animation &&
+				isFormattableString(x.animation.caption)
+					? {
+							...x,
+							animation: {
+								...x.animation,
+								caption: x.animation.caption.text,
+								caption_entities: x.animation.caption.entities,
+							},
+						}
+					: x,
+			);
+		if (params.rich_message.blocks?.length)
+			params.rich_message.blocks = params.rich_message.blocks.map((x) =>
+				"audio" in x &&
+				"caption" in x.audio &&
+				isFormattableString(x.audio.caption)
+					? {
+							...x,
+							audio: {
+								...x.audio,
+								caption: x.audio.caption.text,
+								caption_entities: x.audio.caption.entities,
+							},
+						}
+					: x,
+			);
+		if (params.rich_message.blocks?.length)
+			params.rich_message.blocks = params.rich_message.blocks.map((x) =>
+				"photo" in x &&
+				"caption" in x.photo &&
+				isFormattableString(x.photo.caption)
+					? {
+							...x,
+							photo: {
+								...x.photo,
+								caption: x.photo.caption.text,
+								caption_entities: x.photo.caption.entities,
+							},
+						}
+					: x,
+			);
+		if (params.rich_message.blocks?.length)
+			params.rich_message.blocks = params.rich_message.blocks.map((x) =>
+				"video" in x &&
+				"caption" in x.video &&
+				isFormattableString(x.video.caption)
+					? {
+							...x,
+							video: {
+								...x.video,
+								caption: x.video.caption.text,
+								caption_entities: x.video.caption.entities,
+							},
+						}
+					: x,
+			);
+		if (params.rich_message.blocks?.length)
+			params.rich_message.blocks = params.rich_message.blocks.map((x) =>
+				"voice_note" in x &&
+				"caption" in x.voice_note &&
+				isFormattableString(x.voice_note.caption)
+					? {
+							...x,
+							voice_note: {
+								...x.voice_note,
+								caption: x.voice_note.caption.text,
+								caption_entities: x.voice_note.caption.entities,
+							},
+						}
+					: x,
+			);
+		if (params.rich_message.media?.length)
+			params.rich_message.media = params.rich_message.media.map((x) =>
+				"caption" in x.media && isFormattableString(x.media.caption)
+					? {
+							...x,
+							media: {
+								...x.media,
+								caption: x.media.caption.text,
+								caption_entities: x.media.caption.entities,
+							},
+						}
+					: x,
+			);
 		return params;
 	},
 	answerInlineQuery: (params) => {

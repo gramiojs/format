@@ -5,11 +5,11 @@
     "": {
       "name": "@gramio/format",
       "dependencies": {
-        "@gramio/types": "^10.1.0",
+        "@gramio/types": "^10.2.1",
       },
       "devDependencies": {
         "@biomejs/biome": "^2.4.14",
-        "@gramio/schema-parser": "^1.1.0",
+        "@gramio/schema-parser": "^1.1.1",
         "@types/bun": "^1.3.13",
         "expect-type": "^1.3.0",
         "marked": "^17.0.6",
@@ -99,9 +99,9 @@
 
     "@esbuild/win32-x64": ["@esbuild/win32-x64@0.26.0", "", { "os": "win32", "cpu": "x64" }, "sha512-WAckBKaVnmFqbEhbymrPK7M086DQMpL1XoRbpmN0iW8k5JSXjDRQBhcZNa0VweItknLq9eAeCL34jK7/CDcw7A=="],
 
-    "@gramio/schema-parser": ["@gramio/schema-parser@1.1.0", "", { "dependencies": { "cheerio": "^1.0.0", "turndown": "^7.2.0" } }, "sha512-VmWNXGQK/rBuBokpa5dwzThqUke9ZzdswSb7ZYsq4/pp1UF99rz7DkdowI5jFGv4ioUQKPWXwShncT/w+R49MQ=="],
+    "@gramio/schema-parser": ["@gramio/schema-parser@1.1.1", "", { "dependencies": { "cheerio": "^1.0.0", "turndown": "^7.2.0" } }, "sha512-fqvXOXqBmvx264C2uqoir7E5SyeowhRwpFEHI81zIxib89hLebQnEb1Skb8s8dhPXgnBuhbtJhHc+4eb0eSNwA=="],
 
-    "@gramio/types": ["@gramio/types@10.1.0", "", {}, "sha512-vced/i5k2wbkkcOZvD3LJgv7EjPK6oJOL12u0Piag+JDDSXJt/fejPPXXG+st0vYoIQR5bd4ndrWi4Cn5PshFQ=="],
+    "@gramio/types": ["@gramio/types@10.2.1", "", {}, "sha512-HELYz+IrzP5f8B/W8m37enX34oNVXyVT/Nwel+bI54RIjMRoi/UMsPesYhAyhvn2H1VNyDPr3GZ2fC0e7UA6Hg=="],
 
     "@jridgewell/sourcemap-codec": ["@jridgewell/sourcemap-codec@1.5.5", "", {}, "sha512-cYQ9310grqxueWbl+WuIUIaiUaDcj7WOq5fVhEljNVgRfOUhY9fy2zTvfoqWsnebh8Sl70VScFbICvJnLKB0Og=="],
 

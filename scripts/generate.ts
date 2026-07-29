@@ -12,6 +12,47 @@ const schema = await getCustomSchema();
 
 const objectByName = new Map(schema.objects.map((o) => [o.name, o]));
 
+// ── Barren-subtree pruning ─────────────────────────────────────────────────────
+// The walk records a Transform only when it reaches a `formattable` string field.
+// Some Bot API graphs are recursive with high fan-out — notably 10.2 rich messages
+// (`InputRichBlock` is a ~22-way union whose list/details/collage variants contain
+// blocks again) — and enumerating every acyclic path through them blows up
+// combinatorially even though those subtrees carry no `parse_mode`+`entities` text.
+// Precompute which objects can transitively reach a formattable field; skipping the
+// rest (their subtree yields zero Transforms) keeps output identical while bounding
+// the walk. Fixpoint propagation is cycle-safe.
+function referencedObjectNames(field: Field): string[] {
+	if (field.type === "reference") return [field.reference.name];
+	if (field.type === "array") return referencedObjectNames(field.arrayOf);
+	if (field.type === "one_of") return field.variants.flatMap(referencedObjectNames);
+	return [];
+}
+function objectFieldRefs(obj: ApiObject): string[] {
+	if (obj.type === "fields") return obj.fields.flatMap(referencedObjectNames);
+	if (obj.type === "oneOf") return obj.oneOf.flatMap(referencedObjectNames);
+	return [];
+}
+const reachesFormattable = new Set<string>();
+for (const o of schema.objects) {
+	if (
+		o.type === "fields" &&
+		o.fields.some((f) => f.type === "string" && f.semanticType === "formattable")
+	)
+		reachesFormattable.add(o.name);
+}
+for (let changed = true; changed; ) {
+	changed = false;
+	for (const o of schema.objects) {
+		if (reachesFormattable.has(o.name)) continue;
+		if (objectFieldRefs(o).some((r) => reachesFormattable.has(r))) {
+			reachesFormattable.add(o.name);
+			changed = true;
+		}
+	}
+}
+/** Skip stepping into objects whose subtree contains no formattable field. */
+const isBarren = (name: string) => !reachesFormattable.has(name);
+
 type Access = {
 	key: string;
 	/** emit `"key" in parent` — parent of this access is a union variant */
@@ -110,6 +151,7 @@ function walkArrayItem(item: Field, state: WalkState, out: Transform[]) {
 	if (item.type === "reference") {
 		const obj = objectByName.get(item.reference.name);
 		if (!obj) return;
+		if (isBarren(obj.name)) return;
 		if (obj.type === "fields") {
 			if (state.visited.has(obj.name)) return;
 			walkFields(
@@ -131,6 +173,7 @@ function walkUnionVariant(variant: Field, state: WalkState, out: Transform[]) {
 	if (variant.type !== "reference") return;
 	const vObj = objectByName.get(variant.reference.name);
 	if (!vObj || vObj.type !== "fields") return;
+	if (isBarren(vObj.name)) return;
 	if (state.visited.has(vObj.name)) return;
 	walkFields(
 		vObj.fields,
@@ -151,6 +194,7 @@ function stepInto(
 	state: WalkState,
 	out: Transform[],
 ) {
+	if (isBarren(obj.name)) return;
 	if (state.visited.has(obj.name)) return;
 	const access: Access = {
 		key: field.key,
