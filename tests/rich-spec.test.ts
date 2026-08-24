@@ -16,9 +16,12 @@ import {
 } from "../src/index.ts";
 import {
 	codeBlock,
+	button,
+	buttonRow,
 	collage,
 	details,
 	divider,
+	document,
 	footnote,
 	heading,
 	list,
@@ -122,6 +125,19 @@ describe("blocks", () => {
 		);
 	});
 
+	test("expandable quotation and credit use the official 10.3 HTML shape", () => {
+		expect(
+			md(
+				quote("Expandable <details>", {
+					expandable: true,
+					credit: "The Author",
+				}),
+			),
+		).toBe(
+			"<blockquote expandable>Expandable &#60;details&#62;<cite>The Author</cite></blockquote>",
+		);
+	});
+
 	test("media block, single + caption", () => {
 		expect(md(media({ url: "https://telegram.org/example/photo.jpg" }))).toBe(
 			"![](https://telegram.org/example/photo.jpg)",
@@ -129,6 +145,43 @@ describe("blocks", () => {
 		expect(
 			md(media({ url: "https://telegram.org/example/photo.jpg", caption: "Photo caption" })),
 		).toBe('![](https://telegram.org/example/photo.jpg "Photo caption")');
+	});
+
+	test("document block with caption", () => {
+		expect(md(document({ url: "https://example.com/a.zip" }))).toBe(
+			'<tg-document src="https://example.com/a.zip"></tg-document>',
+		);
+		expect(
+			md(
+				document({
+					url: 'https://example.com/a.zip?x="unsafe"',
+					caption: "Archive <ready>",
+				}),
+			),
+		).toBe(
+			'<figure><tg-document src="https://example.com/a.zip?x=&#34;unsafe&#34;"></tg-document><figcaption>Archive &#60;ready&#62;</figcaption></figure>',
+		);
+	});
+
+	test("rich buttons and rows serialize one explicit action", () => {
+		const open = button(
+			"Open <GramIO>",
+			{ type: "url", url: "https://gramio.dev?a=1&b=2" },
+			{ style: "success" },
+		);
+		const callback = button("Refresh", {
+			type: "callback_data",
+			data: 'refresh"now',
+		});
+		expect(md(open)).toBe(
+			'<tg-button type="url" style="success" url="https://gramio.dev?a=1&#38;b=2">Open &#60;GramIO&#62;</tg-button>',
+		);
+		expect(md(buttonRow([open, callback], { align: "right" }))).toBe(
+			'<tg-button-row align="right"><tg-button type="url" style="success" url="https://gramio.dev?a=1&#38;b=2">Open &#60;GramIO&#62;</tg-button><tg-button type="callback_data" data="refresh&#34;now">Refresh</tg-button></tg-button-row>',
+		);
+		expect(md(button("Soon", { type: "disabled" }))).toBe(
+			'<tg-button type="disabled">Soon</tg-button>',
+		);
 	});
 
 	test("collage / slideshow", () => {
@@ -149,6 +202,22 @@ describe("blocks", () => {
 		// cells may hold inline formatting; a literal | is escaped
 		expect(md(table([["Speed"], [format`${bold("42")} ms`]]))).toBe(
 			"| Speed |\n| --- |\n| **42** ms |",
+		);
+	});
+
+	test("compact table uses the Bot API 10.3 compact attribute", () => {
+		expect(
+			md(
+				table(
+					[
+						["Name", "Value"],
+						["A < B", "42"],
+					],
+					{ compact: true, align: ["left", "right"] },
+				),
+			),
+		).toBe(
+			'<table compact><tr><th align="left">Name</th><th align="right">Value</th></tr><tr><td align="left">A &#60; B</td><td align="right">42</td></tr></table>',
 		);
 	});
 

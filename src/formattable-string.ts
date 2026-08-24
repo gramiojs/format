@@ -21,15 +21,15 @@ export class FormattableString {
 	}
 
 	/** Create new FormattableString */
-	static from(text: string, entities: TelegramMessageEntity[]) {
+	static from(text: string, entities: TelegramMessageEntity[]): FormattableString {
 		return new FormattableString(text, entities);
 	}
 
-	toString() {
+	toString(): string {
 		return this.text;
 	}
 
-	toJSON() {
+	toJSON(): string {
 		return this.text;
 	}
 
@@ -44,7 +44,7 @@ export class FormattableString {
 	}
 }
 
-export function getFormattable(str: Stringable | undefined | null) {
+export function getFormattable(str: Stringable | undefined | null): FormattableString {
 	if (str instanceof FormattableString) return str;
 
 	if (str == null || str === undefined) {

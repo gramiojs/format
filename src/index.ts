@@ -79,7 +79,7 @@ function buildFormatterWithArgs<T extends unknown[] = never>(
  * ```
  * ![bold](https://gramio.dev/formatting/bold.png)
  */
-export const bold = buildFormatter("bold");
+export const bold: { (str: Stringable | null | undefined): FormattableString; (strings: TemplateStringsArray, ...values: (Stringable | null | undefined)[]): FormattableString; } = buildFormatter("bold");
 
 /**
  * Format text as _italic_. Cannot be combined with `code` and `pre`.
@@ -91,7 +91,7 @@ export const bold = buildFormatter("bold");
  * ```
  * ![italic](https://gramio.dev/formatting/italic.png)
  */
-export const italic = buildFormatter("italic");
+export const italic: { (str: Stringable | null | undefined): FormattableString; (strings: TemplateStringsArray, ...values: (Stringable | null | undefined)[]): FormattableString; } = buildFormatter("italic");
 
 /**
  * Format text as underline. Cannot be combined with `code` and `pre`.
@@ -103,7 +103,7 @@ export const italic = buildFormatter("italic");
  * ```
  * ![underline](https://gramio.dev/formatting/underline.png)
  */
-export const underline = buildFormatter("underline");
+export const underline: { (str: Stringable | null | undefined): FormattableString; (strings: TemplateStringsArray, ...values: (Stringable | null | undefined)[]): FormattableString; } = buildFormatter("underline");
 
 /**
  * Format text as ~~strikethrough~~. Cannot be combined with `code` and `pre`.
@@ -115,7 +115,7 @@ export const underline = buildFormatter("underline");
  * ```
  * ![](https://gramio.dev/formatting/strikethrough.png)
  */
-export const strikethrough = buildFormatter("strikethrough");
+export const strikethrough: { (str: Stringable | null | undefined): FormattableString; (strings: TemplateStringsArray, ...values: (Stringable | null | undefined)[]): FormattableString; } = buildFormatter("strikethrough");
 
 /**
  * Format text as spoiler. Cannot be combined with `code` and `pre`.
@@ -127,7 +127,7 @@ export const strikethrough = buildFormatter("strikethrough");
  * ```
  * ![spoiler](https://gramio.dev/formatting/spoiler.png)
  */
-export const spoiler = buildFormatter("spoiler");
+export const spoiler: { (str: Stringable | null | undefined): FormattableString; (strings: TemplateStringsArray, ...values: (Stringable | null | undefined)[]): FormattableString; } = buildFormatter("spoiler");
 
 /**
  * Format text as blockquote. Cannot be nested.
@@ -139,7 +139,7 @@ export const spoiler = buildFormatter("spoiler");
  * ```
  * ![blockquote](https://gramio.dev/formatting/blockquote.png)
  */
-export const blockquote = buildFormatter("blockquote");
+export const blockquote: { (str: Stringable | null | undefined): FormattableString; (strings: TemplateStringsArray, ...values: (Stringable | null | undefined)[]): FormattableString; } = buildFormatter("blockquote");
 
 /**
  * Format text as expandable blockquote. Cannot be nested.
@@ -151,7 +151,7 @@ export const blockquote = buildFormatter("blockquote");
  * ```
  * ![blockquote](https://gramio.dev/formatting/expandable_blockquote.png)
  */
-export const expandableBlockquote = buildFormatter("expandable_blockquote");
+export const expandableBlockquote: { (str: Stringable | null | undefined): FormattableString; (strings: TemplateStringsArray, ...values: (Stringable | null | undefined)[]): FormattableString; } = buildFormatter("expandable_blockquote");
 
 /**
  * Format text as `code`. Cannot be combined with any other format.
@@ -163,7 +163,7 @@ export const expandableBlockquote = buildFormatter("expandable_blockquote");
  * ```
  * ![code](https://gramio.dev/formatting/code.png)
  */
-export const code = buildFormatter("code");
+export const code: { (str: Stringable | null | undefined): FormattableString; (strings: TemplateStringsArray, ...values: (Stringable | null | undefined)[]): FormattableString; } = buildFormatter("code");
 
 /**
  * Format text as ```pre```. Cannot be combined with any other format.
@@ -180,7 +180,7 @@ export const code = buildFormatter("code");
  *
  * ![pre](https://gramio.dev/formatting/pre.png)
  */
-export const pre = buildFormatterWithArgs<[language?: string]>(
+export const pre: (str: Stringable | null | undefined, language?: string | undefined) => FormattableString = buildFormatterWithArgs<[language?: string]>(
 	"pre",
 	"language",
 );
@@ -195,7 +195,7 @@ export const pre = buildFormatterWithArgs<[language?: string]>(
  * ```
  * ![link](https://gramio.dev/formatting/link.png)
  */
-export const link = buildFormatterWithArgs<[url: string]>("text_link", "url");
+export const link: (str: Stringable | null | undefined, url: string) => FormattableString = buildFormatterWithArgs<[url: string]>("text_link", "url");
 
 /**
  * Format text as mention. Cannot be combined with `code` and `pre`.
@@ -206,7 +206,7 @@ export const link = buildFormatterWithArgs<[url: string]>("text_link", "url");
  * ```
  * ![mention](https://gramio.dev/formatting/mention.png)
  */
-export const mention = buildFormatterWithArgs<[user: TelegramUser]>(
+export const mention: (str: Stringable | null | undefined, user: TelegramUser) => FormattableString = buildFormatterWithArgs<[user: TelegramUser]>(
 	"text_mention",
 	// @ts-expect-error wrong typings.... but it's works fine
 	"user",
@@ -222,7 +222,7 @@ export const mention = buildFormatterWithArgs<[user: TelegramUser]>(
  * **NOTE**: Custom emoji entities can only be used by bots that purchased additional usernames on [Fragment](https://fragment.com/).
  * ![customEmoji](https://gramio.dev/formatting/custom_emoji.png)
  */
-export const customEmoji = buildFormatterWithArgs<[custom_emoji_id: string]>(
+export const customEmoji: (str: Stringable | null | undefined, custom_emoji_id: string) => FormattableString = buildFormatterWithArgs<[custom_emoji_id: string]>(
 	"custom_emoji",
 	"custom_emoji_id",
 );
@@ -256,7 +256,7 @@ export const customEmoji = buildFormatterWithArgs<[custom_emoji_id: string]>(
  * ```
  * ![dateTime](https://gramio.dev/formatting/date_time.png)
  */
-export const dateTime = buildFormatterWithArgs<
+export const dateTime: (str: Stringable | null | undefined, unix_time: number, date_time_format?: string | undefined) => FormattableString = buildFormatterWithArgs<
 	[unix_time: number, date_time_format?: string]
 >(
 	"date_time",
@@ -412,7 +412,7 @@ function processRawFormat(
 export function format(
 	stringParts: TemplateStringsArray,
 	...strings: (Stringable | undefined | null)[]
-) {
+): FormattableString {
 	return processRawFormat(
 		stringParts.map((x) => x.replace(/(?!\n\s+\n)\n(?!\n)\s+/g, "\n")),
 		strings,
@@ -447,6 +447,6 @@ export function format(
 export function formatSaveIndents(
 	stringParts: TemplateStringsArray,
 	...strings: (Stringable | undefined | null)[]
-) {
+): FormattableString {
 	return processRawFormat([...stringParts], strings);
 }

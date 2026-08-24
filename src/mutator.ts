@@ -14,7 +14,7 @@ type FormattableMethods = {
  * A set of methods that decompose the {@link FormattableString} into a string and
  * an array of [entities](https://core.telegram.org/bots/api#messageentity) for further sending to the Telegram Bot API
  *
- * @codegenerated from Telegram Bot API 10.2
+ * @codegenerated from Telegram Bot API 10.3
  */
 export const FormattableMap: FormattableMethods = {
 	sendMessage: (params) => {
@@ -435,6 +435,29 @@ export const FormattableMap: FormattableMethods = {
 			params.result.input_message_content.rich_message.blocks =
 				params.result.input_message_content.rich_message.blocks.map(
 					(x) =>
+						"document" in x &&
+						"caption" in x.document &&
+						isFormattableString(x.document.caption)
+							? {
+									...x,
+									document: {
+										...x.document,
+										caption: x.document.caption.text,
+										caption_entities:
+											x.document.caption.entities,
+									},
+								}
+							: x,
+				);
+		if (
+			"input_message_content" in params.result &&
+			params.result.input_message_content !== undefined &&
+			"rich_message" in params.result.input_message_content &&
+			params.result.input_message_content.rich_message.blocks?.length
+		)
+			params.result.input_message_content.rich_message.blocks =
+				params.result.input_message_content.rich_message.blocks.map(
+					(x) =>
 						"photo" in x &&
 						"caption" in x.photo &&
 						isFormattableString(x.photo.caption)
@@ -623,6 +646,29 @@ export const FormattableMap: FormattableMethods = {
 			params.result.input_message_content.rich_message.blocks =
 				params.result.input_message_content.rich_message.blocks.map(
 					(x) =>
+						"document" in x &&
+						"caption" in x.document &&
+						isFormattableString(x.document.caption)
+							? {
+									...x,
+									document: {
+										...x.document,
+										caption: x.document.caption.text,
+										caption_entities:
+											x.document.caption.entities,
+									},
+								}
+							: x,
+				);
+		if (
+			"input_message_content" in params.result &&
+			params.result.input_message_content !== undefined &&
+			"rich_message" in params.result.input_message_content &&
+			params.result.input_message_content.rich_message.blocks?.length
+		)
+			params.result.input_message_content.rich_message.blocks =
+				params.result.input_message_content.rich_message.blocks.map(
+					(x) =>
 						"photo" in x &&
 						"caption" in x.photo &&
 						isFormattableString(x.photo.caption)
@@ -783,6 +829,29 @@ export const FormattableMap: FormattableMethods = {
 			params.result.input_message_content.rich_message.blocks =
 				params.result.input_message_content.rich_message.blocks.map(
 					(x) =>
+						"document" in x &&
+						"caption" in x.document &&
+						isFormattableString(x.document.caption)
+							? {
+									...x,
+									document: {
+										...x.document,
+										caption: x.document.caption.text,
+										caption_entities:
+											x.document.caption.entities,
+									},
+								}
+							: x,
+				);
+		if (
+			"input_message_content" in params.result &&
+			params.result.input_message_content !== undefined &&
+			"rich_message" in params.result.input_message_content &&
+			params.result.input_message_content.rich_message.blocks?.length
+		)
+			params.result.input_message_content.rich_message.blocks =
+				params.result.input_message_content.rich_message.blocks.map(
+					(x) =>
 						"photo" in x &&
 						"caption" in x.photo &&
 						isFormattableString(x.photo.caption)
@@ -913,6 +982,24 @@ export const FormattableMap: FormattableMethods = {
 			params.rich_message.blocks?.length
 		)
 			params.rich_message.blocks = params.rich_message.blocks.map((x) =>
+				"document" in x &&
+				"caption" in x.document &&
+				isFormattableString(x.document.caption)
+					? {
+							...x,
+							document: {
+								...x.document,
+								caption: x.document.caption.text,
+								caption_entities: x.document.caption.entities,
+							},
+						}
+					: x,
+			);
+		if (
+			params.rich_message !== undefined &&
+			params.rich_message.blocks?.length
+		)
+			params.rich_message.blocks = params.rich_message.blocks.map((x) =>
 				"photo" in x &&
 				"caption" in x.photo &&
 				isFormattableString(x.photo.caption)
@@ -1019,6 +1106,130 @@ export const FormattableMap: FormattableMethods = {
 			params.entities = params.text.entities;
 			params.text = params.text.text;
 		}
+		if (
+			params.rich_message !== undefined &&
+			params.rich_message.blocks?.length
+		)
+			params.rich_message.blocks = params.rich_message.blocks.map((x) =>
+				"animation" in x &&
+				"caption" in x.animation &&
+				isFormattableString(x.animation.caption)
+					? {
+							...x,
+							animation: {
+								...x.animation,
+								caption: x.animation.caption.text,
+								caption_entities: x.animation.caption.entities,
+							},
+						}
+					: x,
+			);
+		if (
+			params.rich_message !== undefined &&
+			params.rich_message.blocks?.length
+		)
+			params.rich_message.blocks = params.rich_message.blocks.map((x) =>
+				"audio" in x &&
+				"caption" in x.audio &&
+				isFormattableString(x.audio.caption)
+					? {
+							...x,
+							audio: {
+								...x.audio,
+								caption: x.audio.caption.text,
+								caption_entities: x.audio.caption.entities,
+							},
+						}
+					: x,
+			);
+		if (
+			params.rich_message !== undefined &&
+			params.rich_message.blocks?.length
+		)
+			params.rich_message.blocks = params.rich_message.blocks.map((x) =>
+				"document" in x &&
+				"caption" in x.document &&
+				isFormattableString(x.document.caption)
+					? {
+							...x,
+							document: {
+								...x.document,
+								caption: x.document.caption.text,
+								caption_entities: x.document.caption.entities,
+							},
+						}
+					: x,
+			);
+		if (
+			params.rich_message !== undefined &&
+			params.rich_message.blocks?.length
+		)
+			params.rich_message.blocks = params.rich_message.blocks.map((x) =>
+				"photo" in x &&
+				"caption" in x.photo &&
+				isFormattableString(x.photo.caption)
+					? {
+							...x,
+							photo: {
+								...x.photo,
+								caption: x.photo.caption.text,
+								caption_entities: x.photo.caption.entities,
+							},
+						}
+					: x,
+			);
+		if (
+			params.rich_message !== undefined &&
+			params.rich_message.blocks?.length
+		)
+			params.rich_message.blocks = params.rich_message.blocks.map((x) =>
+				"video" in x &&
+				"caption" in x.video &&
+				isFormattableString(x.video.caption)
+					? {
+							...x,
+							video: {
+								...x.video,
+								caption: x.video.caption.text,
+								caption_entities: x.video.caption.entities,
+							},
+						}
+					: x,
+			);
+		if (
+			params.rich_message !== undefined &&
+			params.rich_message.blocks?.length
+		)
+			params.rich_message.blocks = params.rich_message.blocks.map((x) =>
+				"voice_note" in x &&
+				"caption" in x.voice_note &&
+				isFormattableString(x.voice_note.caption)
+					? {
+							...x,
+							voice_note: {
+								...x.voice_note,
+								caption: x.voice_note.caption.text,
+								caption_entities: x.voice_note.caption.entities,
+							},
+						}
+					: x,
+			);
+		if (
+			params.rich_message !== undefined &&
+			params.rich_message.media?.length
+		)
+			params.rich_message.media = params.rich_message.media.map((x) =>
+				"caption" in x.media && isFormattableString(x.media.caption)
+					? {
+							...x,
+							media: {
+								...x.media,
+								caption: x.media.caption.text,
+								caption_entities: x.media.caption.entities,
+							},
+						}
+					: x,
+			);
 		return params;
 	},
 	editEphemeralMessageMedia: (params) => {
@@ -1086,6 +1297,21 @@ export const FormattableMap: FormattableMethods = {
 								...x.audio,
 								caption: x.audio.caption.text,
 								caption_entities: x.audio.caption.entities,
+							},
+						}
+					: x,
+			);
+		if (params.rich_message.blocks?.length)
+			params.rich_message.blocks = params.rich_message.blocks.map((x) =>
+				"document" in x &&
+				"caption" in x.document &&
+				isFormattableString(x.document.caption)
+					? {
+							...x,
+							document: {
+								...x.document,
+								caption: x.document.caption.text,
+								caption_entities: x.document.caption.entities,
 							},
 						}
 					: x,
@@ -1177,6 +1403,21 @@ export const FormattableMap: FormattableMethods = {
 								...x.audio,
 								caption: x.audio.caption.text,
 								caption_entities: x.audio.caption.entities,
+							},
+						}
+					: x,
+			);
+		if (params.rich_message.blocks?.length)
+			params.rich_message.blocks = params.rich_message.blocks.map((x) =>
+				"document" in x &&
+				"caption" in x.document &&
+				isFormattableString(x.document.caption)
+					? {
+							...x,
+							document: {
+								...x.document,
+								caption: x.document.caption.text,
+								caption_entities: x.document.caption.entities,
 							},
 						}
 					: x,

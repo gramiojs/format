@@ -217,6 +217,30 @@ function renderInline(content: RichInline): string {
 	return renderValue(content as RichValue);
 }
 
+const escapeHtml = (text: string) =>
+	text
+		.replaceAll("&", "&#38;")
+		.replaceAll("<", "&#60;")
+		.replaceAll(">", "&#62;")
+		.replaceAll('"', "&#34;");
+
+function renderHtmlInline(content: RichInline): string {
+	if (content == null || content === false) return "";
+	if (content instanceof RichString) return content.markdown;
+	if (content instanceof FormattableString) {
+		// Convert through the already validated rich-markdown serializer, then map
+		// the common inline tokens used by format helpers to their HTML equivalents.
+		// Raw RichString helpers are kept intact, which allows nested tg-* elements.
+		return entitiesToRichMarkdown(content.text, content.entities)
+			.replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
+			.replace(/_([^_]+)_/g, "<i>$1</i>")
+			.replace(/~~([^~]+)~~/g, "<s>$1</s>")
+			.replace(/\|\|([^|]+)\|\|/g, "<tg-spoiler>$1</tg-spoiler>")
+			.replace(/`([^`]+)`/g, "<code>$1</code>");
+	}
+	return escapeHtml(String(content));
+}
+
 // strip leading indentation, same rule as `format`
 const dedent = (s: string) => s.replace(/(?!\n\s+\n)\n(?!\n)\s+/g, "\n");
 
@@ -300,8 +324,27 @@ export function orderedList(items: RichInline[]): RichString {
 	return new RichString(items.map((item, i) => `${i + 1}. ${renderInline(item)}`).join("\n"));
 }
 
-/** A block quotation (`> …`, every line prefixed). */
-export function quote(content: RichInline): RichString {
+export interface QuoteOptions {
+	/** Render a collapsed-by-default quotation that the user can expand. */
+	expandable?: boolean;
+	/** Optional credit rendered as a `<cite>` element. */
+	credit?: RichInline;
+}
+
+/** A block quotation. Supports Bot API 10.3 expandable quotes and credits. */
+export function quote(
+	content: RichInline,
+	options: QuoteOptions = {},
+): RichString {
+	if (options.expandable || options.credit)
+		return new RichString(
+			`<blockquote${options.expandable ? " expandable" : ""}>${renderHtmlInline(content)}${
+				options.credit
+					? `<cite>${renderHtmlInline(options.credit)}</cite>`
+					: ""
+			}</blockquote>`,
+		);
+
 	const md = renderInline(content);
 	return new RichString(
 		md
@@ -348,6 +391,20 @@ export function media(item: RichMedia): RichString {
 	return new RichString(mediaToken(item));
 }
 
+export interface RichDocument {
+	url: string;
+	caption?: RichInline;
+}
+
+/** A document block (`<tg-document>`), optionally wrapped with a caption. */
+export function document(item: RichDocument): RichString {
+	const element = `<tg-document src="${escapeHtml(item.url)}"></tg-document>`;
+	if (!item.caption) return new RichString(element);
+	return new RichString(
+		`<figure>${element}<figcaption>${renderHtmlInline(item.caption)}</figcaption></figure>`,
+	);
+}
+
 /** A collage of media blocks (`<tg-collage>`). */
 export function collage(items: RichMedia[]): RichString {
 	return new RichString(`<tg-collage>\n\n${items.map(mediaToken).join("\n")}\n\n</tg-collage>`);
@@ -361,14 +418,115 @@ export function slideshow(items: RichMedia[]): RichString {
 /** Column alignment for {@link table}. */
 export type TableAlign = "left" | "center" | "right";
 
+export type RichButtonStyle = "danger" | "success" | "primary" | "link";
+export type RichButtonAction =
+	| { type: "url"; url: string }
+	| { type: "callback_data"; data: string }
+	| { type: "web_app"; url: string }
+	| {
+			type: "login_url";
+			url: string;
+			forwardText?: string;
+			requestWriteAccess?: boolean;
+	  }
+	| { type: "switch_inline_query"; query?: string }
+	| { type: "switch_inline_query_current_chat"; query?: string }
+	| {
+			type: "switch_inline_query_chosen_chat";
+			query?: string;
+			allowUserChats?: boolean;
+			allowBotChats?: boolean;
+			allowGroupChats?: boolean;
+			allowChannelChats?: boolean;
+	  }
+	| { type: "copy_text"; text: string }
+	| { type: "disabled" };
+
+function htmlAttribute(name: string, value: string | undefined) {
+	return value === undefined ? "" : ` ${name}="${escapeHtml(value)}"`;
+}
+
+/** An inline or row-level rich-message button with exactly one action. */
+export function button(
+	label: string,
+	action: RichButtonAction,
+	options: { style?: RichButtonStyle } = {},
+): RichString {
+	let attributes = ` type="${action.type}"`;
+	if (options.style) attributes += htmlAttribute("style", options.style);
+
+	switch (action.type) {
+		case "url":
+		case "web_app":
+			attributes += htmlAttribute("url", action.url);
+			break;
+		case "callback_data":
+			attributes += htmlAttribute("data", action.data);
+			break;
+		case "login_url":
+			attributes += htmlAttribute("url", action.url);
+			attributes += htmlAttribute("forward-text", action.forwardText);
+			if (action.requestWriteAccess) attributes += " request-write-access";
+			break;
+		case "switch_inline_query":
+		case "switch_inline_query_current_chat":
+			attributes += htmlAttribute("query", action.query);
+			break;
+		case "switch_inline_query_chosen_chat":
+			attributes += htmlAttribute("query", action.query);
+			if (action.allowUserChats) attributes += " allow-user-chats";
+			if (action.allowBotChats) attributes += " allow-bot-chats";
+			if (action.allowGroupChats) attributes += " allow-group-chats";
+			if (action.allowChannelChats) attributes += " allow-channel-chats";
+			break;
+		case "copy_text":
+			attributes += htmlAttribute("text", action.text);
+			break;
+		case "disabled":
+			break;
+	}
+
+	return new RichString(`<tg-button${attributes}>${escapeHtml(label)}</tg-button>`);
+}
+
+/** A row of rich-message buttons. */
+export function buttonRow(
+	buttons: RichString[],
+	options: { align?: TableAlign } = {},
+): RichString {
+	return new RichString(
+		`<tg-button-row${htmlAttribute("align", options.align)}>${buttons
+			.map((item) => item.markdown)
+			.join("")}</tg-button-row>`,
+	);
+}
+
 /**
  * A GFM table. The first row is the header. Cells may contain **inline** formatting only.
  * `|` inside cell text is escaped automatically.
  */
-export function table(rows: RichInline[][], options: { align?: TableAlign[] } = {}): RichString {
+export function table(
+	rows: RichInline[][],
+	options: { align?: TableAlign[]; compact?: boolean } = {},
+): RichString {
 	if (rows.length === 0) return new RichString("");
 	const columns = Math.max(...rows.map((r) => r.length));
 	const align = options.align ?? [];
+	if (options.compact) {
+		const [header, ...body] = rows;
+		const row = (cells: RichInline[], headerRow = false) =>
+			`<tr>${Array.from({ length: columns }, (_, index) => {
+				const tag = headerRow ? "th" : "td";
+				return `<${tag}${htmlAttribute("align", align[index])}>${renderHtmlInline(
+					cells[index] ?? "",
+				)}</${tag}>`;
+			}).join("")}</tr>`;
+		return new RichString(
+			`<table compact>${row(header, true)}${body
+				.map((cells) => row(cells))
+				.join("")}</table>`,
+		);
+	}
 	const renderRow = (cells: RichInline[]) =>
 		`| ${Array.from({ length: columns }, (_, i) => renderInline(cells[i] ?? "")).join(" | ")} |`;
 	const delimiter = `| ${Array.from({ length: columns }, (_, i) => {
