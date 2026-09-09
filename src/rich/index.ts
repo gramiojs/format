@@ -80,6 +80,17 @@ export class RichString {
 	}
 }
 
+/**
+ * Mark a complete rich-markdown string as trusted raw input.
+ *
+ * Unlike the `rich\`…\`` tag, this does not escape Markdown/HTML syntax. Use it only when the
+ * whole string is produced by a trusted serializer; interpolate untrusted values through the
+ * safe `rich` tag instead.
+ */
+export function rawRich(markdown: string, options: RichOptions = {}): RichString {
+	return new RichString(markdown, options);
+}
+
 /** Inline content accepted by block helpers — a string, a `format` `FormattableString`, or a rich inline node. */
 export type RichInline = Stringable | FormattableString | RichString | null | undefined | false;
 /** Anything interpolable in a `rich\`\`` template. */

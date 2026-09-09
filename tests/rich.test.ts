@@ -10,6 +10,7 @@ import {
 	paragraph,
 	quote,
 	rich,
+	rawRich,
 	RichString,
 	table,
 } from "../src/rich/index.ts";
@@ -28,6 +29,13 @@ describe("RichString", () => {
 			is_rtl: true,
 			skip_entity_detection: true,
 		});
+	});
+
+	test("rawRich preserves trusted Markdown syntax", () => {
+		const r = rawRich("<b>trusted</b>");
+		expect(r).toBeInstanceOf(RichString);
+		expect(r.markdown).toBe("<b>trusted</b>");
+		expect(r.toInputRichMessage()).toEqual({ markdown: "<b>trusted</b>" });
 	});
 
 	test("brand: instanceof + Symbol.for detection works", () => {

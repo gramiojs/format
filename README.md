@@ -287,6 +287,10 @@ Markdown/GFM serializer is available as `markdownTable()` for explicit Markdown 
 This is a breaking change from `@gramio/format` 0.11: `table()` used to produce Markdown/GFM.
 Rename existing Markdown calls to `markdownTable()` when upgrading to 0.12.
 
+For a complete Markdown/HTML string produced by your own trusted serializer, use `rawRich()`;
+it preserves the syntax that the safe `rich\`…\`` tag escapes. Never pass untrusted text to
+`rawRich()`.
+
 When using `rowSpan`, omit the covered cells in following rows; column alignment follows the
 logical table grid.
 
