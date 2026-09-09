@@ -150,6 +150,53 @@ describe("blocks", () => {
 		).toBe('![](https://telegram.org/example/photo.jpg "Photo caption")');
 	});
 
+	test("native media helpers wrap Blob/File uploads as InputMedia", () => {
+		const animation = new Blob(["animation"], { type: "image/gif" });
+		const audio = new File(["audio"], "audio.mp3", { type: "audio/mpeg" });
+		const documentFile = new File(["document"], "document.pdf", { type: "application/pdf" });
+		const photo = new File(["photo"], "photo.jpg", { type: "image/jpeg" });
+		const video = new File(["video"], "video.mp4", { type: "video/mp4" });
+		const voice = new File(["voice"], "voice.ogg", { type: "audio/ogg" });
+
+		expect(
+			blocks([
+				blocks.animation(animation),
+				blocks.audio(audio),
+				blocks.document(documentFile),
+				blocks.photo(photo),
+				blocks.video(video),
+				blocks.voiceNote(voice),
+			]).toInputRichMessage(),
+		).toEqual({
+			blocks: [
+				{ type: "animation", animation: { type: "animation", media: animation } },
+				{ type: "audio", audio: { type: "audio", media: audio } },
+				{ type: "document", document: { type: "document", media: documentFile } },
+				{ type: "photo", photo: { type: "photo", media: photo } },
+				{ type: "video", video: { type: "video", media: video } },
+				{ type: "voice_note", voice_note: { type: "voice_note", media: voice } },
+			],
+		});
+	});
+
+	test("native media accepts the generic helper and InputMedia options", () => {
+		const video = new File(["video"], "video.mp4", { type: "video/mp4" });
+		const thumbnail = new File(["thumbnail"], "thumbnail.jpg", { type: "image/jpeg" });
+		const cover = new File(["cover"], "cover.jpg", { type: "image/jpeg" });
+
+		expect(
+			blocks([
+				blocks.media("video", video),
+				blocks.video({ type: "video", media: video, thumbnail, cover }),
+			]).toInputRichMessage(),
+		).toEqual({
+			blocks: [
+				{ type: "video", video: { type: "video", media: video } },
+				{ type: "video", video: { type: "video", media: video, thumbnail, cover } },
+			],
+		});
+	});
+
 	test("document block with caption", () => {
 		expect(md(document({ url: "https://example.com/a.zip" }))).toBe(
 			'<tg-document src="https://example.com/a.zip"></tg-document>',

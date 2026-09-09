@@ -1804,6 +1804,7 @@ function structuredButtonText(
 	return { type: "button", button };
 }
 
+/** A Telegram file id/URL or a new `Blob`/`File` upload. */
 export type StructuredMediaSource = string | TelegramInputFile;
 
 export interface StructuredMediaBlockOptions extends StructuredRichBlockCaptionOptions {
@@ -1819,7 +1820,16 @@ function normalizeStructuredMedia<T extends { type: string; media: unknown }>(
 	type: T["type"],
 	media: T | StructuredMediaSource,
 ): T {
-	if (typeof media === "object" && media !== null && "type" in media)
+	// `Blob`/`File` also expose a `.type` MIME field. Check for the required
+	// `media` member as well, otherwise a direct upload is mistaken for a
+	// complete InputMedia object and gets serialized as `photo: File` instead of
+	// `photo: { type: "photo", media: File }`.
+	if (
+		typeof media === "object" &&
+		media !== null &&
+		"type" in media &&
+		"media" in media
+	)
 		return media as T;
 	return { type, media } as T;
 }
