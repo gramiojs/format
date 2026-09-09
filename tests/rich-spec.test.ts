@@ -410,3 +410,167 @@ describe("blockquote entity is no longer silently dropped", () => {
 		);
 	});
 });
+
+describe("native structured DSL", () => {
+	test("supports every inline rich-text node and nested formatting", () => {
+		const user = { id: 42, is_bot: false, first_name: "User" };
+		const text = blocks.paragraph([
+			blocks.bold(blocks.italic("bold italic")),
+			" ",
+			blocks.underline("u"),
+			blocks.strikethrough("s"),
+			blocks.spoiler("secret"),
+			blocks.code("code"),
+			blocks.marked("marked"),
+			blocks.subscript("2"),
+			blocks.superscript("n"),
+			blocks.dateTime("now", 1, "r"),
+			blocks.textMention("user", user),
+			blocks.customEmoji("👍", "emoji"),
+			blocks.math("x^2"),
+			blocks.url("url", "https://gramio.dev"),
+			blocks.email("mail", "a@example.com"),
+			blocks.phone("phone", "+123"),
+			blocks.bankCard("card", "4242"),
+			blocks.mention("mention", "gramio"),
+			blocks.hashtag("tag", "#gramio"),
+			blocks.cashtag("cash", "$GRAM"),
+			blocks.botCommand("command", "/start"),
+			blocks.inlineAnchor("chapter"),
+			blocks.anchorLink("chapter", "jump"),
+			blocks.reference("ref", "reference"),
+			blocks.referenceLink("ref", "link"),
+		]);
+		const result = blocks([text]).toInputRichMessage();
+		const paragraph = result.blocks?.[0] as { text: unknown };
+		expect(Array.isArray(paragraph.text)).toBe(true);
+		expect(paragraph.text).toEqual(
+			expect.arrayContaining([
+				{ type: "bold", text: { type: "italic", text: "bold italic" } },
+				{ type: "custom_emoji", alternative_text: "👍", custom_emoji_id: "emoji" },
+				{ type: "mathematical_expression", expression: "x^2" },
+				{ type: "anchor", name: "chapter" },
+			]),
+		);
+	});
+
+	test("supports all native block families and aliases", () => {
+		const media = { type: "photo" as const, media: "file-id" };
+		const message = blocks([
+			blocks.h1("Heading"),
+			blocks.paragraph(format`Status: ${bold("ready")}`),
+			blocks.pre("const x = 1", "ts"),
+			blocks.footer("Footer"),
+			blocks.hr(),
+			blocks.mathBlock("x = 1"),
+			blocks.anchor("section"),
+			blocks.list(["one", blocks.paragraph("two")]),
+			blocks.orderedList(["first", "second"], { start: 3, type: "A" }),
+			blocks.taskList([{ content: "todo" }, { content: "done", done: true }]),
+			blocks.blockquote([blocks.paragraph("quote")], { credit: "Author" }),
+			blocks.expandableQuote("collapsed", { credit: "Author" }),
+			blocks.pullQuote("pull", { credit: "Author" }),
+			blocks.collage([blocks.photo("a.jpg"), blocks.video("v.mp4")], {
+				caption: "Gallery",
+				credit: "Author",
+			}),
+			blocks.slideshow([blocks.photo("a.jpg")]),
+			blocks.details("More", [blocks.paragraph("details")], { open: true }),
+			blocks.map(41.9, 12.5, { zoom: 14, width: 400, height: 300, caption: "Rome" }),
+			blocks.buttonRow([blocks.button("Open", { type: "url", url: "https://gramio.dev" })]),
+			blocks.animation("a.gif"),
+			blocks.audio("a.mp3"),
+			blocks.document("a.zip"),
+			blocks.photo(media, { caption: "Photo" }),
+			blocks.video("v.mp4"),
+			blocks.voice("v.ogg"),
+			blocks.thinking("Thinking…"),
+		]);
+		const output = message.toInputRichMessage();
+		expect(output.blocks?.map((block) => block.type)).toEqual([
+			"heading",
+			"paragraph",
+			"pre",
+			"footer",
+			"divider",
+			"mathematical_expression",
+			"anchor",
+			"list",
+			"list",
+			"list",
+			"blockquote",
+			"expandable_blockquote",
+			"pullquote",
+			"collage",
+			"slideshow",
+			"details",
+			"map",
+			"buttons",
+			"animation",
+			"audio",
+			"document",
+			"photo",
+			"video",
+			"voice_note",
+			"thinking",
+		]);
+	});
+
+	test("normalizes media, captions, and all button actions", () => {
+		const actions = [
+			blocks.button("url", { type: "url", url: "https://gramio.dev" }),
+			blocks.button("callback", { type: "callback_data", data: "refresh" }),
+			blocks.button("web app", { type: "web_app", url: "https://gramio.dev/app" }),
+			blocks.button("login", { type: "login_url", url: "https://gramio.dev/login", forwardText: "Forward", requestWriteAccess: true }),
+			blocks.button("inline", { type: "switch_inline_query", query: "q" }),
+			blocks.button("current", { type: "switch_inline_query_current_chat", query: "q" }),
+			blocks.button("chosen", {
+				type: "switch_inline_query_chosen_chat",
+				query: "q",
+				allowUserChats: true,
+				allowBotChats: true,
+				allowGroupChats: true,
+				allowChannelChats: true,
+			}),
+			blocks.button("copy", { type: "copy_text", text: "copy me" }),
+			blocks.button("disabled", { type: "disabled" }),
+		];
+		const row = blocks.buttonRow(actions.slice(0, 8), { align: "center" }).toInputRichMessage();
+		expect(row.blocks?.[0] as unknown).toEqual({
+			type: "buttons",
+			buttons: [
+				{ text: "url", url: "https://gramio.dev" },
+				{ text: "callback", callback_data: "refresh" },
+				{ text: "web app", web_app: { url: "https://gramio.dev/app" } },
+				{ text: "login", login_url: { url: "https://gramio.dev/login", forward_text: "Forward", request_write_access: true } },
+				{ text: "inline", switch_inline_query: "q" },
+				{ text: "current", switch_inline_query_current_chat: "q" },
+				{ text: "chosen", switch_inline_query_chosen_chat: { query: "q", allow_user_chats: true, allow_bot_chats: true, allow_group_chats: true, allow_channel_chats: true } },
+				{ text: "copy", copy_text: { text: "copy me" } },
+			],
+			align: "center",
+		});
+		expect(blocks.paragraph(blocks.buttonText(actions[0])).toInputRichMessage() as unknown).toEqual({
+			blocks: [{ type: "paragraph", text: { type: "button", button: { text: "url", url: "https://gramio.dev" } } }],
+		});
+		expect(blocks.buttonText("Copy", { type: "copy_text", text: "copy" }) as unknown).toEqual({
+			type: "button",
+			button: { text: "Copy", copy_text: { text: "copy" } },
+		});
+	});
+
+	test("rejects native values that exceed Telegram limits", () => {
+		expect(() => blocks.buttonRow([])).toThrow("between 1 and 8");
+		expect(() => blocks.buttonRow(new Array(9).fill(blocks.button("x", { type: "disabled" })))).toThrow(
+			"between 1 and 8",
+		);
+		expect(() => blocks.map(0, 0, { zoom: 25 })).toThrow("zoom must be between 0 and 24");
+		expect(() => blocks.map(0, 0, { width: 9000, height: 2000 })).toThrow("10000 total");
+		expect(() => blocks.table([[...new Array(21).fill("x")]])).toThrow("at most 20 columns");
+		expect(() => blocks(new Array(501).fill(blocks.paragraph("x"))).toInputRichMessage()).toThrow("more than 500 blocks");
+		expect(() => blocks([blocks.paragraph("😀".repeat(20_000))]).toInputRichMessage()).toThrow("32768 UTF-8 bytes");
+		let nested = blocks.paragraph("x");
+		for (let index = 0; index < 16; index++) nested = blocks.details("more", [nested]);
+		expect(() => blocks([nested]).toInputRichMessage()).toThrow("nesting exceeds 16 levels");
+	});
+});

@@ -13,12 +13,33 @@
  * It may use server-parsed Markdown or HTML, or the native `InputRichMessage.blocks` tree.
  */
 import type {
+	TelegramCopyTextButton,
+	TelegramDisabledButton,
+	TelegramInputFile,
+	TelegramInputMediaAnimation,
+	TelegramInputMediaAudio,
+	TelegramInputMediaDocument,
+	TelegramInputMediaPhoto,
+	TelegramInputMediaVideo,
+	TelegramInputMediaVoiceNote,
 	TelegramInputRichBlock,
+	TelegramInputRichBlockButtons,
+	TelegramInputRichBlockButtonsAlign,
+	TelegramInputRichBlockListItem,
+	TelegramInputRichBlockListItemType,
+	TelegramInputRichBlockMap,
 	TelegramInputRichBlockTable,
 	TelegramInputRichMessage,
+	TelegramLocation,
+	TelegramLoginUrl,
 	TelegramMessageEntity,
+	TelegramRichBlockCaption,
 	TelegramRichBlockTableCell,
+	TelegramRichMessageButton,
 	TelegramRichText,
+	TelegramSwitchInlineQueryChosenChat,
+	TelegramUser,
+	TelegramWebAppInfo,
 } from "@gramio/types";
 import { FormattableString, type Stringable } from "../formattable-string.js";
 
@@ -177,9 +198,19 @@ function entitiesToRichMarkdown(text: string, entities: TelegramMessageEntity[])
 	const opensAt = new Map<number, TelegramMessageEntity[]>();
 	const closesAt = new Map<number, TelegramMessageEntity[]>();
 	for (const e of real) {
-		(opensAt.get(e.offset) ?? opensAt.set(e.offset, []).get(e.offset)!).push(e);
+		let opening = opensAt.get(e.offset);
+		if (!opening) {
+			opening = [];
+			opensAt.set(e.offset, opening);
+		}
+		opening.push(e);
 		const end = e.offset + e.length;
-		(closesAt.get(end) ?? closesAt.set(end, []).get(end)!).push(e);
+		let closing = closesAt.get(end);
+		if (!closing) {
+			closing = [];
+			closesAt.set(end, closing);
+		}
+		closing.push(e);
 	}
 
 	let out = "";
@@ -415,10 +446,11 @@ export function mathBlock(latex: string): RichString {
 export interface RichMedia {
 	url: string;
 	/** Optional caption shown under the media. */
-	caption?: string;
+	caption?: RichInline;
 }
 function mediaToken(item: RichMedia): string {
-	return `![](${item.url}${item.caption ? ` "${item.caption.replace(/"/g, '\\"')}"` : ""})`;
+	const captionText = item.caption == null || item.caption === false ? "" : renderInline(item.caption);
+	return `![](${item.url}${captionText ? ` "${captionText.replace(/"/g, '\\"')}"` : ""})`;
 }
 
 /** A single media block (photo / video / audio / animation — inferred from the URL). */
@@ -798,6 +830,7 @@ export class RichBlockNode {
 	}
 
 	toInputRichMessage(): TelegramInputRichMessage {
+		validateStructuredRichMessage([this]);
 		return { blocks: [this.block] };
 	}
 
@@ -824,6 +857,7 @@ export class StructuredRichMessage {
 	}
 
 	toInputRichMessage(): TelegramInputRichMessage {
+		validateStructuredRichMessage(this.items);
 		return {
 			blocks: this.items.map((item) =>
 				item instanceof RichBlockNode ? item.toInputRichBlock() : item,
@@ -928,6 +962,7 @@ function structuredTable(config: StructuredTableConfig): RichBlockNode {
 	// the missing cells in subsequent rows.
 	const occupied = new Set<string>();
 	const slot = (row: number, column: number) => `${row}:${column}`;
+	let columnCount = 0;
 	const cells = config.rows.map((row, rowIndex) => {
 		let nextColumn = 0;
 		return row.reduce<TelegramRichBlockTableCell[]>((result, value) => {
@@ -950,9 +985,11 @@ function structuredTable(config: StructuredTableConfig): RichBlockNode {
 			}
 			result.push(output);
 			nextColumn += colspan;
+			columnCount = Math.max(columnCount, nextColumn);
 			return result;
 		}, []);
 	});
+	if (columnCount > 20) throw new RangeError("table() supports at most 20 columns");
 	const tableBlock: TelegramInputRichBlockTable = {
 		type: "table",
 		cells,
@@ -998,6 +1035,929 @@ function structuredParagraph(content: StructuredRichInline): RichBlockNode {
 	});
 }
 
+/** A caption shared by native media, map, collage, and slideshow blocks. */
+export interface StructuredRichBlockCaptionOptions {
+	credit?: StructuredRichInline;
+}
+
+export function caption(
+	text: StructuredRichInline,
+	options: StructuredRichBlockCaptionOptions = {},
+): TelegramRichBlockCaption {
+	return {
+		text: asTelegramRichText(toStructuredRichText(text)),
+		...(options.credit == null || options.credit === false
+			? {}
+			: { credit: asTelegramRichText(toStructuredRichText(options.credit)) }),
+	};
+}
+
+function structuredInlineText(content: StructuredRichInline): TelegramRichText {
+	return asTelegramRichText(toStructuredRichText(content));
+}
+
+// --- Native rich-text builders ---------------------------------------------------------------
+
+function structuredBold(content: StructuredRichInline): TelegramRichText {
+	return { type: "bold", text: structuredInlineText(content) };
+}
+
+function structuredItalic(content: StructuredRichInline): TelegramRichText {
+	return { type: "italic", text: structuredInlineText(content) };
+}
+
+function structuredUnderline(content: StructuredRichInline): TelegramRichText {
+	return { type: "underline", text: structuredInlineText(content) };
+}
+
+function structuredStrikethrough(content: StructuredRichInline): TelegramRichText {
+	return { type: "strikethrough", text: structuredInlineText(content) };
+}
+
+function structuredSpoiler(content: StructuredRichInline): TelegramRichText {
+	return { type: "spoiler", text: structuredInlineText(content) };
+}
+
+function structuredDateTime(
+	content: StructuredRichInline,
+	unixTime: number,
+	dateTimeFormat = "",
+): TelegramRichText {
+	return {
+		type: "date_time",
+		text: structuredInlineText(content),
+		unix_time: unixTime,
+		date_time_format: dateTimeFormat,
+	};
+}
+
+function structuredTextMention(content: StructuredRichInline, user: TelegramUser): TelegramRichText {
+	return { type: "text_mention", text: structuredInlineText(content), user };
+}
+
+function structuredSubscript(content: StructuredRichInline): TelegramRichText {
+	return { type: "subscript", text: structuredInlineText(content) };
+}
+
+function structuredSuperscript(content: StructuredRichInline): TelegramRichText {
+	return { type: "superscript", text: structuredInlineText(content) };
+}
+
+function structuredMarked(content: StructuredRichInline): TelegramRichText {
+	return { type: "marked", text: structuredInlineText(content) };
+}
+
+function structuredCode(content: StructuredRichInline): TelegramRichText {
+	return { type: "code", text: structuredInlineText(content) };
+}
+
+function structuredCustomEmoji(alternativeText: string, customEmojiId: string): TelegramRichText {
+	return { type: "custom_emoji", alternative_text: alternativeText, custom_emoji_id: customEmojiId };
+}
+
+function structuredInlineMath(expression: string): TelegramRichText {
+	return { type: "mathematical_expression", expression };
+}
+
+function structuredUrl(content: StructuredRichInline, url: string): TelegramRichText {
+	return { type: "url", text: structuredInlineText(content), url };
+}
+
+function structuredEmail(content: StructuredRichInline, emailAddress: string): TelegramRichText {
+	return { type: "email_address", text: structuredInlineText(content), email_address: emailAddress };
+}
+
+function structuredPhoneNumber(content: StructuredRichInline, phoneNumber: string): TelegramRichText {
+	return { type: "phone_number", text: structuredInlineText(content), phone_number: phoneNumber };
+}
+
+function structuredBankCardNumber(content: StructuredRichInline, bankCardNumber: string): TelegramRichText {
+	return {
+		type: "bank_card_number",
+		text: structuredInlineText(content),
+		bank_card_number: bankCardNumber,
+	};
+}
+
+function structuredMention(content: StructuredRichInline, username: string): TelegramRichText {
+	return { type: "mention", text: structuredInlineText(content), username };
+}
+
+function structuredHashtag(content: StructuredRichInline, hashtag: string): TelegramRichText {
+	return { type: "hashtag", text: structuredInlineText(content), hashtag };
+}
+
+function structuredCashtag(content: StructuredRichInline, cashtag: string): TelegramRichText {
+	return { type: "cashtag", text: structuredInlineText(content), cashtag };
+}
+
+function structuredBotCommand(content: StructuredRichInline, botCommand: string): TelegramRichText {
+	return { type: "bot_command", text: structuredInlineText(content), bot_command: botCommand };
+}
+
+function structuredInlineAnchor(name: string): TelegramRichText {
+	return { type: "anchor", name };
+}
+
+function structuredAnchorLink(content: StructuredRichInline, anchorName: string): TelegramRichText {
+	return { type: "anchor_link", text: structuredInlineText(content), anchor_name: anchorName };
+}
+
+function structuredReference(content: StructuredRichInline, name: string): TelegramRichText {
+	return { type: "reference", text: structuredInlineText(content), name };
+}
+
+function structuredReferenceLink(content: StructuredRichInline, referenceName: string): TelegramRichText {
+	return {
+		type: "reference_link",
+		text: structuredInlineText(content),
+		reference_name: referenceName,
+	};
+}
+
+// --- Native block builders -------------------------------------------------------------------
+
+function structuredPreformatted(
+	content: StructuredRichInline,
+	language?: string,
+): RichBlockNode {
+	return new RichBlockNode({
+		type: "pre",
+		text: structuredInlineText(content),
+		...(language === undefined ? {} : { language }),
+	});
+}
+
+function structuredFooter(content: StructuredRichInline): RichBlockNode {
+	return new RichBlockNode({ type: "footer", text: structuredInlineText(content) });
+}
+
+function structuredDivider(): RichBlockNode {
+	return new RichBlockNode({ type: "divider" });
+}
+
+function structuredMathBlock(expression: string): RichBlockNode {
+	return new RichBlockNode({ type: "mathematical_expression", expression });
+}
+
+function structuredBlockAnchor(name: string): RichBlockNode {
+	return new RichBlockNode({ type: "anchor", name });
+}
+
+const NATIVE_BLOCK_TYPES = new Set<TelegramInputRichBlock["type"]>([
+	"paragraph",
+	"heading",
+	"pre",
+	"footer",
+	"divider",
+	"mathematical_expression",
+	"anchor",
+	"list",
+	"blockquote",
+	"expandable_blockquote",
+	"pullquote",
+	"collage",
+	"slideshow",
+	"table",
+	"details",
+	"map",
+	"buttons",
+	"animation",
+	"audio",
+	"document",
+	"photo",
+	"video",
+	"voice_note",
+	"thinking",
+]);
+
+const MAX_RICH_TEXT_BYTES = 32_768;
+const MAX_RICH_BLOCKS = 500;
+const MAX_RICH_DEPTH = 16;
+const MAX_RICH_MEDIA = 50;
+
+interface RichValidationStats {
+	textBytes: number;
+	blocks: number;
+	depth: number;
+	media: number;
+}
+
+function utf8Length(value: string): number {
+	return new TextEncoder().encode(value).byteLength;
+}
+
+function visitStructuredRichText(
+	value: unknown,
+	depth: number,
+	stats: RichValidationStats,
+): void {
+	stats.depth = Math.max(stats.depth, depth);
+	if (typeof value === "string") {
+		stats.textBytes += utf8Length(value);
+		return;
+	}
+	if (Array.isArray(value)) {
+		for (const part of value) visitStructuredRichText(part, depth, stats);
+		return;
+	}
+	if (value == null || typeof value !== "object") return;
+
+	const node = value as Record<string, unknown>;
+	if (node.type === "custom_emoji") {
+		if (typeof node.alternative_text === "string")
+			stats.textBytes += utf8Length(node.alternative_text);
+		return;
+	}
+	if (node.type === "mathematical_expression" && typeof node.expression === "string") {
+		stats.textBytes += utf8Length(node.expression);
+		return;
+	}
+	if (node.type === "anchor") return;
+	if (node.type === "button") {
+		const button = node.button;
+		if (button && typeof button === "object")
+			visitStructuredRichText((button as Record<string, unknown>).text, depth + 1, stats);
+		return;
+	}
+	if ("text" in node) visitStructuredRichText(node.text, depth + 1, stats);
+}
+
+function visitStructuredRichBlock(
+	value: TelegramInputRichBlock,
+	depth: number,
+	stats: RichValidationStats,
+): void {
+	stats.blocks++;
+	stats.depth = Math.max(stats.depth, depth);
+	const block = value as unknown as Record<string, unknown>;
+	const visitText = (text: unknown) => visitStructuredRichText(text, depth + 1, stats);
+	const visitCaption = (captionValue: unknown) => {
+		if (!captionValue || typeof captionValue !== "object") return;
+		const captionObject = captionValue as Record<string, unknown>;
+		visitText(captionObject.text);
+		visitText(captionObject.credit);
+	};
+	const visitBlocks = (blocksValue: unknown, childDepth = depth + 1) => {
+		if (!Array.isArray(blocksValue)) return;
+		for (const child of blocksValue) {
+			if (child && typeof child === "object" && "type" in child)
+				visitStructuredRichBlock(child as TelegramInputRichBlock, childDepth, stats);
+		}
+	};
+
+	switch (block.type) {
+		case "paragraph":
+		case "heading":
+		case "pre":
+		case "footer":
+		case "thinking":
+			visitText(block.text);
+			break;
+		case "mathematical_expression":
+			if (typeof block.expression === "string") stats.textBytes += utf8Length(block.expression);
+			break;
+		case "blockquote":
+			visitBlocks(block.blocks);
+			visitText(block.credit);
+			break;
+		case "expandable_blockquote":
+		case "pullquote":
+			visitText(block.text);
+			visitText(block.credit);
+			break;
+		case "list":
+			if (Array.isArray(block.items)) {
+				stats.blocks += block.items.length;
+				for (const item of block.items) {
+					if (item && typeof item === "object")
+						visitBlocks((item as Record<string, unknown>).blocks, depth + 2);
+				}
+			}
+			break;
+		case "collage":
+		case "slideshow":
+			visitBlocks(block.blocks);
+			visitCaption(block.caption);
+			break;
+		case "table":
+			if (Array.isArray(block.cells)) {
+				stats.blocks += block.cells.length;
+				for (const row of block.cells) {
+					if (!Array.isArray(row)) continue;
+					for (const cellValue of row) {
+						if (cellValue && typeof cellValue === "object")
+							visitText((cellValue as Record<string, unknown>).text);
+					}
+				}
+			}
+			visitText(block.caption);
+			break;
+		case "details":
+			visitText(block.summary);
+			visitBlocks(block.blocks);
+			break;
+		case "map":
+			visitCaption(block.caption);
+			break;
+		case "buttons":
+			if (Array.isArray(block.buttons)) {
+				for (const button of block.buttons) {
+					if (button && typeof button === "object")
+						visitText((button as Record<string, unknown>).text);
+				}
+			}
+			break;
+		case "animation":
+		case "audio":
+		case "document":
+		case "photo":
+		case "video":
+		case "voice_note":
+			stats.media++;
+			visitCaption(block.caption);
+			break;
+	}
+}
+
+function validateStructuredRichMessage(items: readonly StructuredRichBlockInput[]): void {
+	const stats: RichValidationStats = { textBytes: 0, blocks: 0, depth: 0, media: 0 };
+	for (const item of items) {
+		const block = item instanceof RichBlockNode ? item.toInputRichBlock() : item;
+		visitStructuredRichBlock(block, 1, stats);
+	}
+	if (stats.textBytes > MAX_RICH_TEXT_BYTES)
+		throw new RangeError(`rich message text exceeds ${MAX_RICH_TEXT_BYTES} UTF-8 bytes`);
+	if (stats.blocks > MAX_RICH_BLOCKS)
+		throw new RangeError(`rich message contains more than ${MAX_RICH_BLOCKS} blocks`);
+	if (stats.depth > MAX_RICH_DEPTH)
+		throw new RangeError(`rich message nesting exceeds ${MAX_RICH_DEPTH} levels`);
+	if (stats.media > MAX_RICH_MEDIA)
+		throw new RangeError(`rich message contains more than ${MAX_RICH_MEDIA} media attachments`);
+}
+
+function isNativeRichBlock(value: unknown): value is TelegramInputRichBlock {
+	return (
+		!!value &&
+		typeof value === "object" &&
+		"type" in value &&
+		NATIVE_BLOCK_TYPES.has((value as { type?: unknown }).type as TelegramInputRichBlock["type"])
+	);
+}
+
+export type NativeRichBlockContent =
+	| StructuredRichInline
+	| StructuredRichBlockInput
+	| readonly StructuredRichBlockInput[];
+
+function structuredBlockInput(value: StructuredRichBlockInput): TelegramInputRichBlock {
+	return value instanceof RichBlockNode ? value.toInputRichBlock() : value;
+}
+
+function structuredBlockContent(content: NativeRichBlockContent): TelegramInputRichBlock[] {
+	if (content instanceof RichBlockNode) return [content.toInputRichBlock()];
+	if (isNativeRichBlock(content)) return [content];
+	if (Array.isArray(content)) {
+		if (content.length === 0) return [];
+		if (content.every((item) => item instanceof RichBlockNode || isNativeRichBlock(item)))
+			return content.map((item) => structuredBlockInput(item));
+		return [structuredParagraph(content as StructuredRichInline).toInputRichBlock()];
+	}
+	return [structuredParagraph(content as StructuredRichInline).toInputRichBlock()];
+}
+
+function structuredBlockquote(
+	content: NativeRichBlockContent,
+	options: StructuredRichBlockCaptionOptions = {},
+): RichBlockNode {
+	return new RichBlockNode({
+		type: "blockquote",
+		blocks: structuredBlockContent(content),
+		...(options.credit == null || options.credit === false
+			? {}
+			: { credit: structuredInlineText(options.credit) }),
+	});
+}
+
+function structuredExpandableBlockquote(
+	content: StructuredRichInline,
+	options: StructuredRichBlockCaptionOptions = {},
+): RichBlockNode {
+	return new RichBlockNode({
+		type: "expandable_blockquote",
+		text: structuredInlineText(content),
+		...(options.credit == null || options.credit === false
+			? {}
+			: { credit: structuredInlineText(options.credit) }),
+	});
+}
+
+function structuredPullQuote(
+	content: StructuredRichInline,
+	options: StructuredRichBlockCaptionOptions = {},
+): RichBlockNode {
+	return new RichBlockNode({
+		type: "pullquote",
+		text: structuredInlineText(content),
+		...(options.credit == null || options.credit === false
+			? {}
+			: { credit: structuredInlineText(options.credit) }),
+	});
+}
+
+export interface StructuredRichBlockGroupOptions extends StructuredRichBlockCaptionOptions {
+	caption?: StructuredRichInline;
+}
+
+function structuredBlockCaption(options: StructuredRichBlockGroupOptions): TelegramRichBlockCaption | undefined {
+	if (options.caption == null || options.caption === false) return undefined;
+	return caption(options.caption, options);
+}
+
+function structuredCollage(
+	content: readonly StructuredRichBlockInput[],
+	options: StructuredRichBlockGroupOptions = {},
+): RichBlockNode {
+	const blockCaption = structuredBlockCaption(options);
+	return new RichBlockNode({
+		type: "collage",
+		blocks: content.map(structuredBlockInput),
+		...(blockCaption ? { caption: blockCaption } : {}),
+	});
+}
+
+function structuredSlideshow(
+	content: readonly StructuredRichBlockInput[],
+	options: StructuredRichBlockGroupOptions = {},
+): RichBlockNode {
+	const blockCaption = structuredBlockCaption(options);
+	return new RichBlockNode({
+		type: "slideshow",
+		blocks: content.map(structuredBlockInput),
+		...(blockCaption ? { caption: blockCaption } : {}),
+	});
+}
+
+function structuredDetails(
+	summary: StructuredRichInline,
+	content: NativeRichBlockContent,
+	options: { open?: boolean } = {},
+): RichBlockNode {
+	return new RichBlockNode({
+		type: "details",
+		summary: structuredInlineText(summary),
+		blocks: structuredBlockContent(content),
+		...(options.open ? { is_open: true } : {}),
+	});
+}
+
+export interface StructuredMapOptions extends StructuredRichBlockCaptionOptions {
+	zoom?: number;
+	width?: number;
+	height?: number;
+	caption?: StructuredRichInline;
+}
+
+function structuredMap(
+	location: TelegramLocation,
+	options?: StructuredMapOptions,
+): RichBlockNode;
+function structuredMap(
+	latitude: number,
+	longitude: number,
+	options?: StructuredMapOptions,
+): RichBlockNode;
+function structuredMap(
+	first: TelegramLocation | number,
+	second: StructuredMapOptions | number = {},
+	maybeOptions: StructuredMapOptions = {},
+): RichBlockNode {
+	const location = typeof first === "number" ? { latitude: first, longitude: second as number } : first;
+	const options = typeof first === "number" ? maybeOptions : (second as StructuredMapOptions);
+	if (!Number.isFinite(location.latitude) || location.latitude < -90 || location.latitude > 90)
+		throw new RangeError("map latitude must be between -90 and 90");
+	if (!Number.isFinite(location.longitude) || location.longitude < -180 || location.longitude > 180)
+		throw new RangeError("map longitude must be between -180 and 180");
+	if (
+		options.zoom !== undefined &&
+		(!Number.isInteger(options.zoom) || options.zoom < 0 || options.zoom > 24)
+	)
+		throw new RangeError("map zoom must be between 0 and 24");
+	for (const [name, value] of [["width", options.width], ["height", options.height]] as const) {
+		if (value !== undefined && (!Number.isInteger(value) || value < 0 || value > 10000))
+			throw new RangeError(`map ${name} must be between 0 and 10000`);
+	}
+	if (
+		options.width !== undefined &&
+		options.height !== undefined &&
+		(options.width + options.height > 10000 ||
+			(options.width > 0 && options.height > 0 &&
+				Math.max(options.width / options.height, options.height / options.width) > 20))
+	)
+		throw new RangeError("map width and height exceed Telegram's 10000 total / 20:1 ratio limit");
+	const blockCaption = structuredBlockCaption(options);
+	const block: TelegramInputRichBlockMap = {
+		type: "map",
+		location,
+		...(options.zoom === undefined ? {} : { zoom: options.zoom }),
+		...(options.width === undefined ? {} : { width: options.width }),
+		...(options.height === undefined ? {} : { height: options.height }),
+		...(blockCaption ? { caption: blockCaption } : {}),
+	};
+	return new RichBlockNode(block);
+}
+
+export interface StructuredListItemOptions {
+	hasCheckbox?: boolean;
+	isChecked?: boolean;
+	value?: number;
+	type?: TelegramInputRichBlockListItemType;
+}
+
+export interface StructuredListItemConfig extends StructuredListItemOptions {
+	content: NativeRichBlockContent;
+}
+
+export type StructuredListItemInput =
+	| StructuredListItemConfig
+	| TelegramInputRichBlockListItem
+	| NativeRichBlockContent;
+
+export function listItem(
+	content: NativeRichBlockContent,
+	options: StructuredListItemOptions = {},
+): StructuredListItemConfig {
+	return { content, ...options };
+}
+
+function isListItemConfig(value: unknown): value is StructuredListItemConfig {
+	return !!value && typeof value === "object" && "content" in value;
+}
+
+function isInputListItem(value: unknown): value is TelegramInputRichBlockListItem {
+	return !!value && typeof value === "object" && "blocks" in value && Array.isArray(value.blocks);
+}
+
+function structuredListItem(item: StructuredListItemInput): TelegramInputRichBlockListItem {
+	if (isListItemConfig(item)) {
+		const { content, hasCheckbox, isChecked, value, type } = item;
+		return {
+			blocks: structuredBlockContent(content),
+			...(hasCheckbox || isChecked ? { has_checkbox: true } : {}),
+			...(isChecked ? { is_checked: true } : {}),
+			...(value === undefined ? {} : { value }),
+			...(type === undefined ? {} : { type }),
+		};
+	}
+	if (isInputListItem(item) && !isNativeRichBlock(item)) return item;
+	return { blocks: structuredBlockContent(item as NativeRichBlockContent) };
+}
+
+function structuredList(items: readonly StructuredListItemInput[]): RichBlockNode {
+	return new RichBlockNode({ type: "list", items: items.map(structuredListItem) });
+}
+
+export interface StructuredOrderedListOptions {
+	start?: number;
+	type?: TelegramInputRichBlockListItemType;
+}
+
+function structuredOrderedList(
+	items: readonly StructuredListItemInput[],
+	options: StructuredOrderedListOptions = {},
+): RichBlockNode {
+	const start = options.start ?? 1;
+	return new RichBlockNode({
+		type: "list",
+		items: items.map((item, index) => {
+			const normalized = structuredListItem(item);
+			return {
+				...normalized,
+				...(normalized.value === undefined ? { value: start + index } : {}),
+				...(normalized.type === undefined && options.type ? { type: options.type } : {}),
+			};
+		}),
+	});
+}
+
+export interface StructuredTaskListItem {
+	content: NativeRichBlockContent;
+	done?: boolean;
+}
+
+function structuredTaskList(
+	items: readonly (StructuredListItemInput | StructuredTaskListItem)[],
+): RichBlockNode {
+	return new RichBlockNode({
+		type: "list",
+		items: items.map((item) => {
+			if (isListItemConfig(item) && "done" in item) {
+				const { content, done } = item as StructuredTaskListItem;
+				return structuredListItem({ content, hasCheckbox: true, isChecked: done });
+			}
+			const normalized = structuredListItem(item as StructuredListItemInput);
+			return { ...normalized, has_checkbox: true };
+		}),
+	});
+}
+
+function structuredButton(
+	label: StructuredRichInline,
+	action: RichButtonAction,
+	options: { style?: RichButtonStyle } = {},
+): TelegramRichMessageButton {
+	const result: TelegramRichMessageButton = {
+		text: structuredInlineText(label),
+		...(options.style ? { style: options.style } : {}),
+	};
+	switch (action.type) {
+		case "url":
+			result.url = action.url;
+			break;
+		case "callback_data":
+			result.callback_data = action.data;
+			break;
+		case "web_app": {
+			const webApp: TelegramWebAppInfo = { url: action.url };
+			result.web_app = webApp;
+			break;
+		}
+		case "login_url": {
+			const loginUrl: TelegramLoginUrl = {
+				url: action.url,
+				...(action.forwardText === undefined ? {} : { forward_text: action.forwardText }),
+				...(action.requestWriteAccess ? { request_write_access: true } : {}),
+			};
+			result.login_url = loginUrl;
+			break;
+		}
+		case "switch_inline_query":
+			result.switch_inline_query = action.query;
+			break;
+		case "switch_inline_query_current_chat":
+			result.switch_inline_query_current_chat = action.query;
+			break;
+		case "switch_inline_query_chosen_chat": {
+			const chosenChat: TelegramSwitchInlineQueryChosenChat = {
+				...(action.query === undefined ? {} : { query: action.query }),
+				...(action.allowUserChats ? { allow_user_chats: true } : {}),
+				...(action.allowBotChats ? { allow_bot_chats: true } : {}),
+				...(action.allowGroupChats ? { allow_group_chats: true } : {}),
+				...(action.allowChannelChats ? { allow_channel_chats: true } : {}),
+			};
+			result.switch_inline_query_chosen_chat = chosenChat;
+			break;
+		}
+		case "copy_text": {
+			const copyText: TelegramCopyTextButton = { text: action.text };
+			result.copy_text = copyText;
+			break;
+		}
+		case "disabled": {
+			const disabled: TelegramDisabledButton = {};
+			result.disabled = disabled;
+			break;
+		}
+	}
+	validateStructuredButton(result);
+	return result;
+}
+
+const RICH_BUTTON_ACTION_FIELDS = [
+	"url",
+	"callback_data",
+	"web_app",
+	"login_url",
+	"switch_inline_query",
+	"switch_inline_query_current_chat",
+	"switch_inline_query_chosen_chat",
+	"copy_text",
+	"disabled",
+] as const;
+
+function validateStructuredButtonText(value: unknown): void {
+	if (typeof value === "string") return;
+	if (Array.isArray(value)) {
+		for (const part of value) validateStructuredButtonText(part);
+		return;
+	}
+	if (value == null || typeof value !== "object")
+		throw new TypeError("rich button text must be plain text, custom emoji, or date-time text");
+	const node = value as Record<string, unknown>;
+	if (node.type === "custom_emoji") return;
+	if (node.type === "date_time") {
+		validateStructuredButtonText(node.text);
+		return;
+	}
+	throw new TypeError("rich button text must be plain text, custom emoji, or date-time text");
+}
+
+function validateStructuredButton(button: TelegramRichMessageButton): void {
+	validateStructuredButtonText(button.text);
+	const actionCount = RICH_BUTTON_ACTION_FIELDS.filter((field) => button[field] !== undefined).length;
+	if (actionCount !== 1) throw new TypeError("rich button must contain exactly one action");
+	if (button.style === "link" && button.callback_data === undefined)
+		throw new TypeError('rich button style "link" is allowed only for callback_data actions');
+	if (
+		button.callback_data !== undefined &&
+		(utf8Length(button.callback_data) < 1 || utf8Length(button.callback_data) > 64)
+	)
+		throw new RangeError("rich button callback_data must contain between 1 and 64 UTF-8 bytes");
+	if (
+		button.copy_text !== undefined &&
+		([...button.copy_text.text].length < 1 || [...button.copy_text.text].length > 256)
+	)
+		throw new RangeError("rich button copy_text must contain between 1 and 256 characters");
+}
+
+function structuredButtonRow(
+	buttons: readonly TelegramRichMessageButton[],
+	options: { align?: TelegramInputRichBlockButtonsAlign } = {},
+): RichBlockNode {
+	if (buttons.length < 1 || buttons.length > 8)
+		throw new RangeError("buttonRow() requires between 1 and 8 buttons");
+	for (const button of buttons) validateStructuredButton(button);
+	const block: TelegramInputRichBlockButtons = {
+		type: "buttons",
+		buttons: [...buttons],
+		...(options.align ? { align: options.align } : {}),
+	};
+	return new RichBlockNode(block);
+}
+
+function structuredButtonText(button: TelegramRichMessageButton): TelegramRichText;
+function structuredButtonText(
+	label: StructuredRichInline,
+	action: RichButtonAction,
+	options?: { style?: RichButtonStyle },
+): TelegramRichText;
+function structuredButtonText(
+	first: TelegramRichMessageButton | StructuredRichInline,
+	action?: RichButtonAction,
+	options?: { style?: RichButtonStyle },
+): TelegramRichText {
+	const button =
+		action === undefined
+			? (first as TelegramRichMessageButton)
+			: structuredButton(first as StructuredRichInline, action, options);
+	validateStructuredButton(button);
+	return { type: "button", button };
+}
+
+export type StructuredMediaSource = string | TelegramInputFile;
+
+export interface StructuredMediaBlockOptions extends StructuredRichBlockCaptionOptions {
+	caption?: StructuredRichInline;
+}
+
+function structuredMediaCaption(options: StructuredMediaBlockOptions): TelegramRichBlockCaption | undefined {
+	if (options.caption == null || options.caption === false) return undefined;
+	return caption(options.caption, options);
+}
+
+function normalizeStructuredMedia<T extends { type: string; media: unknown }>(
+	type: T["type"],
+	media: T | StructuredMediaSource,
+): T {
+	if (typeof media === "object" && media !== null && "type" in media)
+		return media as T;
+	return { type, media } as T;
+}
+
+function structuredAnimation(
+	media: TelegramInputMediaAnimation | StructuredMediaSource,
+	options: StructuredMediaBlockOptions = {},
+): RichBlockNode {
+	const blockCaption = structuredMediaCaption(options);
+	return new RichBlockNode({
+		type: "animation",
+		animation: normalizeStructuredMedia("animation", media),
+		...(blockCaption ? { caption: blockCaption } : {}),
+	});
+}
+
+function structuredAudio(
+	media: TelegramInputMediaAudio | StructuredMediaSource,
+	options: StructuredMediaBlockOptions = {},
+): RichBlockNode {
+	const blockCaption = structuredMediaCaption(options);
+	return new RichBlockNode({
+		type: "audio",
+		audio: normalizeStructuredMedia("audio", media),
+		...(blockCaption ? { caption: blockCaption } : {}),
+	});
+}
+
+function structuredDocument(
+	media: TelegramInputMediaDocument | StructuredMediaSource,
+	options: StructuredMediaBlockOptions = {},
+): RichBlockNode {
+	const blockCaption = structuredMediaCaption(options);
+	return new RichBlockNode({
+		type: "document",
+		document: normalizeStructuredMedia("document", media),
+		...(blockCaption ? { caption: blockCaption } : {}),
+	});
+}
+
+function structuredPhoto(
+	media: TelegramInputMediaPhoto | StructuredMediaSource,
+	options: StructuredMediaBlockOptions = {},
+): RichBlockNode {
+	const blockCaption = structuredMediaCaption(options);
+	return new RichBlockNode({
+		type: "photo",
+		photo: normalizeStructuredMedia("photo", media),
+		...(blockCaption ? { caption: blockCaption } : {}),
+	});
+}
+
+function structuredVideo(
+	media: TelegramInputMediaVideo | StructuredMediaSource,
+	options: StructuredMediaBlockOptions = {},
+): RichBlockNode {
+	const blockCaption = structuredMediaCaption(options);
+	return new RichBlockNode({
+		type: "video",
+		video: normalizeStructuredMedia("video", media),
+		...(blockCaption ? { caption: blockCaption } : {}),
+	});
+}
+
+function structuredVoiceNote(
+	media: TelegramInputMediaVoiceNote | StructuredMediaSource,
+	options: StructuredMediaBlockOptions = {},
+): RichBlockNode {
+	const blockCaption = structuredMediaCaption(options);
+	return new RichBlockNode({
+		type: "voice_note",
+		voice_note: normalizeStructuredMedia("voice_note", media),
+		...(blockCaption ? { caption: blockCaption } : {}),
+	});
+}
+
+function structuredMedia(
+	type: "animation",
+	media: TelegramInputMediaAnimation | StructuredMediaSource,
+	options?: StructuredMediaBlockOptions,
+): RichBlockNode;
+function structuredMedia(
+	type: "audio",
+	media: TelegramInputMediaAudio | StructuredMediaSource,
+	options?: StructuredMediaBlockOptions,
+): RichBlockNode;
+function structuredMedia(
+	type: "document",
+	media: TelegramInputMediaDocument | StructuredMediaSource,
+	options?: StructuredMediaBlockOptions,
+): RichBlockNode;
+function structuredMedia(
+	type: "photo",
+	media: TelegramInputMediaPhoto | StructuredMediaSource,
+	options?: StructuredMediaBlockOptions,
+): RichBlockNode;
+function structuredMedia(
+	type: "video",
+	media: TelegramInputMediaVideo | StructuredMediaSource,
+	options?: StructuredMediaBlockOptions,
+): RichBlockNode;
+function structuredMedia(
+	type: "voice_note",
+	media: TelegramInputMediaVoiceNote | StructuredMediaSource,
+	options?: StructuredMediaBlockOptions,
+): RichBlockNode;
+function structuredMedia(
+	type: "animation" | "audio" | "document" | "photo" | "video" | "voice_note",
+	media:
+		| TelegramInputMediaAnimation
+		| TelegramInputMediaAudio
+		| TelegramInputMediaDocument
+		| TelegramInputMediaPhoto
+		| TelegramInputMediaVideo
+		| TelegramInputMediaVoiceNote
+		| StructuredMediaSource,
+	options: StructuredMediaBlockOptions = {},
+): RichBlockNode {
+	switch (type) {
+		case "animation":
+			return structuredAnimation(media as TelegramInputMediaAnimation | StructuredMediaSource, options);
+		case "audio":
+			return structuredAudio(media as TelegramInputMediaAudio | StructuredMediaSource, options);
+		case "document":
+			return structuredDocument(media as TelegramInputMediaDocument | StructuredMediaSource, options);
+		case "photo":
+			return structuredPhoto(media as TelegramInputMediaPhoto | StructuredMediaSource, options);
+		case "video":
+			return structuredVideo(media as TelegramInputMediaVideo | StructuredMediaSource, options);
+		case "voice_note":
+			return structuredVoiceNote(media as TelegramInputMediaVoiceNote | StructuredMediaSource, options);
+	}
+}
+
+function structuredThinking(content: StructuredRichInline): RichBlockNode {
+	return new RichBlockNode({ type: "thinking", text: structuredInlineText(content) });
+}
+
 /** Wrap a raw Bot API block when a newly added Telegram block has no dedicated helper yet. */
 function structuredRaw(block: TelegramInputRichBlock): RichBlockNode {
 	return new RichBlockNode(block);
@@ -1013,12 +1973,84 @@ export function blocks(
 
 const structuredTableHelper = table;
 const structuredCellHelper = cell;
+const structuredListItemHelper = listItem;
+const structuredCaptionHelper = caption;
 
 export namespace blocks {
 	export const table = structuredTableHelper;
 	export const cell = structuredCellHelper;
 	export const heading = structuredHeading;
+	export const h1 = (content: StructuredRichInline) => structuredHeading(1, content);
+	export const h2 = (content: StructuredRichInline) => structuredHeading(2, content);
+	export const h3 = (content: StructuredRichInline) => structuredHeading(3, content);
+	export const h4 = (content: StructuredRichInline) => structuredHeading(4, content);
+	export const h5 = (content: StructuredRichInline) => structuredHeading(5, content);
+	export const h6 = (content: StructuredRichInline) => structuredHeading(6, content);
 	export const paragraph = structuredParagraph;
+	export const pre = structuredPreformatted;
+	export const preformatted = structuredPreformatted;
+	export const codeBlock = structuredPreformatted;
+	export const footer = structuredFooter;
+	export const divider = structuredDivider;
+	export const hr = structuredDivider;
+	export const mathBlock = structuredMathBlock;
+	export const math = structuredInlineMath;
+	export const anchor = structuredBlockAnchor;
+	export const inlineAnchor = structuredInlineAnchor;
+	export const anchorLink = structuredAnchorLink;
+	export const list = structuredList;
+	export const listItem = structuredListItemHelper;
+	export const orderedList = structuredOrderedList;
+	export const taskList = structuredTaskList;
+	export const blockquote = structuredBlockquote;
+	export const quote = structuredBlockquote;
+	export const expandableBlockquote = structuredExpandableBlockquote;
+	export const expandableQuote = structuredExpandableBlockquote;
+	export const pullQuote = structuredPullQuote;
+	export const pullquote = structuredPullQuote;
+	export const collage = structuredCollage;
+	export const slideshow = structuredSlideshow;
+	export const details = structuredDetails;
+	export const map = structuredMap;
+	export const caption = structuredCaptionHelper;
+	export const animation = structuredAnimation;
+	export const audio = structuredAudio;
+	export const document = structuredDocument;
+	export const photo = structuredPhoto;
+	export const video = structuredVideo;
+	export const voiceNote = structuredVoiceNote;
+	export const voice = structuredVoiceNote;
+	export const media = structuredMedia;
+	export const thinking = structuredThinking;
+	export const button = structuredButton;
+	export const buttonRow = structuredButtonRow;
+	export const buttonText = structuredButtonText;
+	export const bold = structuredBold;
+	export const italic = structuredItalic;
+	export const underline = structuredUnderline;
+	export const strikethrough = structuredStrikethrough;
+	export const spoiler = structuredSpoiler;
+	export const code = structuredCode;
+	export const marked = structuredMarked;
+	export const subscript = structuredSubscript;
+	export const superscript = structuredSuperscript;
+	export const dateTime = structuredDateTime;
+	export const textMention = structuredTextMention;
+	export const customEmoji = structuredCustomEmoji;
+	export const url = structuredUrl;
+	export const link = structuredUrl;
+	export const email = structuredEmail;
+	export const emailAddress = structuredEmail;
+	export const phone = structuredPhoneNumber;
+	export const phoneNumber = structuredPhoneNumber;
+	export const bankCard = structuredBankCardNumber;
+	export const bankCardNumber = structuredBankCardNumber;
+	export const mention = structuredMention;
+	export const hashtag = structuredHashtag;
+	export const cashtag = structuredCashtag;
+	export const botCommand = structuredBotCommand;
+	export const reference = structuredReference;
+	export const referenceLink = structuredReferenceLink;
 	export const raw = structuredRaw;
 }
 
