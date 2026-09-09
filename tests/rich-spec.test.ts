@@ -18,6 +18,8 @@ import {
 	codeBlock,
 	button,
 	buttonRow,
+	blocks,
+	cell,
 	collage,
 	details,
 	divider,
@@ -37,6 +39,7 @@ import {
 	slideshow,
 	subscript,
 	superscript,
+	markdownTable,
 	table,
 	taskList,
 	thinking,
@@ -191,16 +194,16 @@ describe("blocks", () => {
 		expect(md(slideshow([{ url: "a.jpg" }]))).toBe("<tg-slideshow>\n\n![](a.jpg)\n\n</tg-slideshow>");
 	});
 
-	test("GFM table with alignment, inline cells, escaped pipes", () => {
+	test("Markdown/GFM table with alignment, inline cells, escaped pipes", () => {
 		expect(
 			md(
-				table([["Header 1", "Header 2"], ["left", "center"]], {
+				markdownTable([["Header 1", "Header 2"], ["left", "center"]], {
 					align: ["left", "center"],
 				}),
 			),
 		).toBe("| Header 1 | Header 2 |\n| :--- | :---: |\n| left | center |");
 		// cells may hold inline formatting; a literal | is escaped
-		expect(md(table([["Speed"], [format`${bold("42")} ms`]]))).toBe(
+		expect(md(markdownTable([["Speed"], [format`${bold("42")} ms`]]))).toBe(
 			"| Speed |\n| --- |\n| **42** ms |",
 		);
 	});
@@ -208,7 +211,7 @@ describe("blocks", () => {
 	test("compact table uses the Bot API 10.3 compact attribute", () => {
 		expect(
 			md(
-				table(
+				markdownTable(
 					[
 						["Name", "Value"],
 						["A < B", "42"],
@@ -218,6 +221,130 @@ describe("blocks", () => {
 			),
 		).toBe(
 			'<table compact><tr><th align="left">Name</th><th align="right">Value</th></tr><tr><td align="left">A &#60; B</td><td align="right">42</td></tr></table>',
+		);
+	});
+
+	test("native structured table has Telegram defaults and flags", () => {
+		const message = blocks([
+			table(
+				[
+					["Package", "Version"],
+					["gramio", "0.14.0"],
+				],
+				{ bordered: true, striped: true, compact: true, align: ["left", "right"] },
+			),
+		]);
+		expect(message.toInputRichMessage() as unknown).toEqual({
+			blocks: [
+				{
+					type: "table",
+					cells: [
+						[
+							{ text: "Package", is_header: true, align: "left", valign: "top" },
+							{ text: "Version", is_header: true, align: "right", valign: "top" },
+						],
+						[
+							{ text: "gramio", align: "left", valign: "top" },
+							{ text: "0.14.0", align: "right", valign: "top" },
+						],
+					],
+					is_bordered: true,
+					is_striped: true,
+					is_compact: true,
+				},
+			],
+		});
+	});
+
+	test("native table supports cell spans, caption, and FormattableString", () => {
+		const message = table({
+			rows: [[cell(format`${bold("Total")}`, { colSpan: 2, align: "center" })]],
+			caption: "Summary",
+			header: false,
+		});
+		expect(message.toInputRichMessage() as unknown).toEqual({
+			blocks: [
+				{
+					type: "table",
+					cells: [
+						[
+							{
+								text: { type: "bold", text: "Total" },
+								colspan: 2,
+								align: "center",
+								valign: "top",
+							},
+						],
+					],
+					caption: "Summary",
+				},
+			],
+		});
+	});
+
+	test("native table supports row spans and the blocks namespace shortcuts", () => {
+		const message = blocks([
+			blocks.table(
+				[
+					[blocks.cell("Group", { rowSpan: 2 }), "Value"],
+					["continued", "42"],
+				],
+				{ header: false, align: ["center", "right"] },
+			),
+			blocks.paragraph("Done"),
+		]);
+		expect(message.toInputRichMessage() as unknown).toEqual({
+			blocks: [
+				{
+					type: "table",
+					cells: [
+						[
+							{ text: "Group", rowspan: 2, align: "center", valign: "top" },
+							{ text: "Value", align: "right", valign: "top" },
+						],
+						[
+							{ text: "continued", align: "right", valign: "top" },
+							{ text: "42", align: "left", valign: "top" },
+						],
+					],
+				},
+				{ type: "paragraph", text: "Done" },
+			],
+		});
+	});
+
+	test("native table alignment follows row-spanning cells", () => {
+		const message = table(
+			[
+				[cell("Group", { rowSpan: 2 }), "Value"],
+				["42"],
+			],
+			{ header: false, align: ["left", "right"] },
+		);
+
+		expect(message.toInputRichMessage() as unknown).toEqual({
+			blocks: [
+				{
+					type: "table",
+					cells: [
+						[
+							{ text: "Group", rowspan: 2, align: "left", valign: "top" },
+							{ text: "Value", align: "right", valign: "top" },
+						],
+						[{ text: "42", align: "right", valign: "top" }],
+					],
+				},
+			],
+		});
+	});
+
+	test("native table rejects empty rows and invalid spans", () => {
+		expect(() => table([[]])).toThrow("every row to contain at least one cell");
+		expect(() => table([[cell("bad", { colSpan: 0 })]])).toThrow(
+			"colSpan must be a positive integer",
+		);
+		expect(() => table([[cell("bad", { rowSpan: 1.5 })]])).toThrow(
+			"rowSpan must be a positive integer",
 		);
 	});
 

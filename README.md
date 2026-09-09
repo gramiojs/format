@@ -260,6 +260,38 @@ bot.on("message", (ctx) => {
 
 ---
 
+## Rich messages and native tables
+
+For Telegram Rich Messages, use the structured `table()` helper when you want a native
+`InputRichBlockTable` instead of Markdown text:
+
+```ts
+import { blocks, table } from "@gramio/format/rich";
+
+const report = blocks([
+    blocks.heading(1, "Release report"),
+    table(
+        [["Package", "Version"], ["gramio", "0.14.0"]],
+        { bordered: true, striped: true, compact: true, align: ["left", "right"] },
+    ),
+]);
+
+ctx.send(report);
+```
+
+`table()` can also be sent directly. The first row is a header by default, and cell alignment
+defaults to `left`/`top`. Use `blocks.cell("Total", { colSpan: 2 })` for spans. The previous
+Markdown/GFM serializer is available as `markdownTable()` for explicit Markdown composition with
+`rich([...])`.
+
+This is a breaking change from `@gramio/format` 0.11: `table()` used to produce Markdown/GFM.
+Rename existing Markdown calls to `markdownTable()` when upgrading to 0.12.
+
+When using `rowSpan`, omit the covered cells in following rows; column alignment follows the
+logical table grid.
+
+---
+
 ## See also
 
 - [Full documentation](https://gramio.dev/formatting.html)

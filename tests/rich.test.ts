@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { bold, code, customEmoji, format, italic, link, spoiler } from "../src/index.ts";
 import {
+	blocks,
 	codeBlock,
 	divider,
 	heading,
@@ -10,6 +11,7 @@ import {
 	quote,
 	rich,
 	RichString,
+	table,
 } from "../src/rich/index.ts";
 
 describe("RichString", () => {
@@ -34,6 +36,42 @@ describe("RichString", () => {
 		// external duck-typing (how @gramio/contexts detects it without importing format)
 		const brand = Symbol.for("@gramio/format/rich.RichString");
 		expect((r as unknown as Record<symbol, unknown>)[brand]).toBe(true);
+	});
+});
+
+describe("structured rich messages", () => {
+	test("table and blocks share the sendable brand", () => {
+		const tableBlock = table([["Name"]]);
+		const message = blocks([tableBlock], { isRtl: true });
+		expect(message.toInputRichMessage() as unknown).toEqual({
+			blocks: [
+				{
+					type: "table",
+					cells: [[{ text: "Name", is_header: true, align: "left", valign: "top" }]],
+				},
+			],
+			is_rtl: true,
+		});
+		const brand = Symbol.for("@gramio/format/rich.RichString");
+		expect((tableBlock as unknown as Record<symbol, unknown>)[brand]).toBe(true);
+		expect((message as unknown as Record<symbol, unknown>)[brand]).toBe(true);
+	});
+
+	test("structured blocks cannot be interpolated into Markdown rich content", () => {
+		expect(() => rich`${table([["Name"]])}`).toThrow(
+			"Structured rich blocks cannot be interpolated into Markdown rich content",
+		);
+	});
+
+	test("structured block detection works across module boundaries", () => {
+		const externalStructured = {
+			[Symbol.for("@gramio/format/rich.RichString")]: true,
+			toInputRichMessage: () => ({ blocks: [{ type: "paragraph", text: "native" }] }),
+		};
+
+		expect(() => rich`${externalStructured as unknown as RichString}`).toThrow(
+			"Structured rich blocks cannot be interpolated into Markdown rich content",
+		);
 	});
 });
 

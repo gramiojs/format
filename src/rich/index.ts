@@ -5,15 +5,21 @@
  *
  * Native to `@gramio/format`: the {@link rich} tag mirrors `format`, inline runs are reused
  * `format` {@link https://gramio.dev/formatting/ | helpers} (their entities render 1:1 to the
- * rich-markdown dialect), and only **block** helpers are new. The result is a {@link RichString}
- * — pass it to `ctx.send` / `ctx.reply` / `editText` and the context method routes it to
- * `sendRichMessage`.
+ * rich-markdown dialect), and block helpers are available in both Markdown and structured forms.
+ * `RichString` is the Markdown lane; {@link blocks} and {@link table} are the native Telegram
+ * structured lane. Both are branded sendable values for `ctx.send` / `ctx.reply` / `editText`.
  *
- * Unlike a normal message (`text` + `entities`), a rich message is sent as a server-parsed
- * **Markdown string** (`InputRichMessage.markdown`); the structured `RichBlock`/`RichText` tree is
- * the *received* shape (`Message.richMessage`).
+ * Unlike a normal message (`text` + `entities`), a rich message is sent through `sendRichMessage`.
+ * It may use server-parsed Markdown or HTML, or the native `InputRichMessage.blocks` tree.
  */
-import type { TelegramInputRichMessage, TelegramMessageEntity } from "@gramio/types";
+import type {
+	TelegramInputRichBlock,
+	TelegramInputRichBlockTable,
+	TelegramInputRichMessage,
+	TelegramMessageEntity,
+	TelegramRichBlockTableCell,
+	TelegramRichText,
+} from "@gramio/types";
 import { FormattableString, type Stringable } from "../formattable-string.js";
 
 /** Brand key — lets consumers (e.g. `@gramio/contexts`) detect a {@link RichString} without importing this package. */
@@ -101,6 +107,15 @@ function escapeRichText(text: string): string {
 			return m ? `${m[1]}\\${m[2]}${escapeInline(m[3])}` : escapeInline(line);
 		})
 		.join("\n");
+}
+
+function markdownFromRichValue(value: RichString): string {
+	const richMessage = value.toInputRichMessage();
+	if (richMessage.blocks !== undefined)
+		throw new TypeError(
+			"Structured rich blocks cannot be interpolated into Markdown rich content; use blocks([...]) instead.",
+		);
+	return richMessage.markdown ?? "";
 }
 
 // Telegram entity → rich-markdown open/close markers.
@@ -207,7 +222,11 @@ function entitiesToRichMarkdown(text: string, entities: TelegramMessageEntity[])
 function renderValue(value: RichValue): string {
 	if (value == null || value === false) return "";
 	if (Array.isArray(value)) return value.map(renderValue).join("");
-	if (value instanceof RichString) return value.markdown;
+	if (value instanceof RichBlockNode || value instanceof StructuredRichMessage)
+		throw new TypeError(
+			"Structured rich blocks cannot be interpolated into Markdown rich content; use blocks([...]) instead.",
+		);
+	if (value instanceof RichString) return markdownFromRichValue(value);
 	if (value instanceof FormattableString) return entitiesToRichMarkdown(value.text, value.entities);
 	if (typeof value === "string") return escapeRichText(value);
 	return escapeRichText(String(value));
@@ -226,7 +245,11 @@ const escapeHtml = (text: string) =>
 
 function renderHtmlInline(content: RichInline): string {
 	if (content == null || content === false) return "";
-	if (content instanceof RichString) return content.markdown;
+	if (content instanceof RichBlockNode || content instanceof StructuredRichMessage)
+		throw new TypeError(
+			"Structured rich blocks cannot be interpolated into Markdown rich content; use blocks([...]) instead.",
+		);
+	if (content instanceof RichString) return markdownFromRichValue(content);
 	if (content instanceof FormattableString) {
 		// Convert through the already validated rich-markdown serializer, then map
 		// the common inline tokens used by format helpers to their HTML equivalents.
@@ -260,8 +283,9 @@ function richTemplate(
 
 /**
  * Compose a rich message. Mirrors `format`: literal template text and interpolated strings are
- * **escaped** (shown verbatim — `#`/`*` are literal); structure comes from the block helpers
- * ({@link heading}, {@link list}, {@link table}, …) and inline runs from reused `format` helpers.
+ * **escaped** (shown verbatim — `#`/`*` are literal); Markdown structure comes from the Markdown
+ * block helpers ({@link heading}, {@link list}, {@link markdownTable}, …) and inline runs from
+ * reused `format` helpers. For native Telegram blocks use {@link blocks} instead.
  *
  * @example
  * ```ts
@@ -279,7 +303,7 @@ function richTemplate(
  * `);
  * ```
  *
- * Also callable with a block array — `rich([heading(1, t), list(items)])` — or with options:
+ * Also callable with a Markdown block array — `rich([heading(1, t), markdownTable(rows)])` — or with options:
  * `rich({ skipEntityDetection: true })\`…\``.
  */
 export function rich(strings: TemplateStringsArray, ...values: RichValue[]): RichString;
@@ -302,7 +326,7 @@ export function rich(
 	return (strings, ...vals) => richTemplate(strings, vals, options);
 }
 
-// --- block helpers (the only rich-specific surface; inline runs reuse `@gramio/format`) ---
+// --- Markdown block helpers (structured helpers are defined below) ---
 
 /** A heading, `# ` … `###### ` (levels 1–6). */
 export function heading(level: 1 | 2 | 3 | 4 | 5 | 6, content: RichInline): RichString {
@@ -418,6 +442,9 @@ export function slideshow(items: RichMedia[]): RichString {
 /** Column alignment for {@link table}. */
 export type TableAlign = "left" | "center" | "right";
 
+/** Vertical cell alignment for {@link table}. */
+export type TableValign = "top" | "middle" | "bottom";
+
 export type RichButtonStyle = "danger" | "success" | "primary" | "link";
 export type RichButtonAction =
 	| { type: "url"; url: string }
@@ -502,10 +529,13 @@ export function buttonRow(
 }
 
 /**
- * A GFM table. The first row is the header. Cells may contain **inline** formatting only.
+ * A Markdown/GFM table. The first row is the header. Cells may contain **inline** formatting only.
  * `|` inside cell text is escaped automatically.
+ *
+ * @deprecated Use {@link table} for a native Telegram structured table. Keep this helper when
+ * the Markdown rich-message dialect is explicitly desired.
  */
-export function table(
+export function markdownTable(
 	rows: RichInline[][],
 	options: { align?: TableAlign[]; compact?: boolean } = {},
 ): RichString {
@@ -543,6 +573,442 @@ export function table(
 	}).join(" | ")} |`;
 	const [header, ...body] = rows;
 	return new RichString([renderRow(header), delimiter, ...body.map(renderRow)].join("\n"));
+}
+
+/**
+ * Text accepted by structured rich-message helpers.
+ *
+ * Telegram documents this as a string, an array of rich-text nodes, or one rich-text node. The
+ * generated Bot API declarations currently model only the node variants, so the public helper
+ * type keeps the documented string/array forms explicit.
+ */
+export type StructuredRichText = string | TelegramRichText | readonly StructuredRichText[];
+
+/** Inline content accepted by structured block helpers. */
+export type StructuredRichInline =
+	| Stringable
+	| FormattableString
+	| StructuredRichText
+	| null
+	| undefined
+	| false;
+
+const asTelegramRichText = (value: StructuredRichText): TelegramRichText =>
+	value as unknown as TelegramRichText;
+
+function structuredTextToPlain(value: StructuredRichText): string {
+	if (typeof value === "string") return value;
+	if (Array.isArray(value)) return value.map(structuredTextToPlain).join("");
+	if (typeof value === "object" && value !== null && "text" in value) {
+		return structuredTextToPlain((value as { text: StructuredRichText }).text);
+	}
+	return "";
+}
+
+type EntityRange = {
+	entity: TelegramMessageEntity;
+	start: number;
+	end: number;
+};
+
+function richTextPart(parts: readonly StructuredRichText[]): StructuredRichText {
+	const nonEmpty = parts.filter((part) => !(typeof part === "string" && part.length === 0));
+	if (nonEmpty.length === 0) return "";
+	if (nonEmpty.length === 1) return nonEmpty[0];
+	return nonEmpty;
+}
+
+function wrapStructuredEntity(
+	entity: TelegramMessageEntity,
+	text: StructuredRichText,
+): StructuredRichText {
+	const nested = asTelegramRichText(text);
+	switch (entity.type) {
+		case "bold":
+			return asTelegramRichText({ type: "bold", text: nested } as unknown as TelegramRichText);
+		case "italic":
+			return asTelegramRichText({ type: "italic", text: nested } as unknown as TelegramRichText);
+		case "underline":
+			return asTelegramRichText({ type: "underline", text: nested } as unknown as TelegramRichText);
+		case "strikethrough":
+			return asTelegramRichText({ type: "strikethrough", text: nested } as unknown as TelegramRichText);
+		case "spoiler":
+			return asTelegramRichText({ type: "spoiler", text: nested } as unknown as TelegramRichText);
+		case "code":
+			return asTelegramRichText({ type: "code", text: nested } as unknown as TelegramRichText);
+		case "text_link":
+			return asTelegramRichText({ type: "url", text: nested, url: entity.url } as unknown as TelegramRichText);
+		case "url":
+			return asTelegramRichText({
+				type: "url",
+				text: nested,
+				url: structuredTextToPlain(text),
+			} as unknown as TelegramRichText);
+		case "text_mention":
+			return asTelegramRichText({
+				type: "text_mention",
+				text: nested,
+				user: entity.user,
+			} as unknown as TelegramRichText);
+		case "custom_emoji":
+			return asTelegramRichText({
+				type: "custom_emoji",
+				custom_emoji_id: entity.custom_emoji_id,
+				alternative_text: structuredTextToPlain(text),
+			} as unknown as TelegramRichText);
+		case "date_time":
+			return asTelegramRichText({
+				type: "date_time",
+				text: nested,
+				unix_time: entity.unix_time,
+				date_time_format: entity.date_time_format ?? "",
+			} as unknown as TelegramRichText);
+		case "email":
+			return asTelegramRichText({
+				type: "email_address",
+				text: nested,
+				email_address: structuredTextToPlain(text),
+			} as unknown as TelegramRichText);
+		case "phone_number":
+			return asTelegramRichText({
+				type: "phone_number",
+				text: nested,
+				phone_number: structuredTextToPlain(text),
+			} as unknown as TelegramRichText);
+		case "mention":
+			return asTelegramRichText({
+				type: "mention",
+				text: nested,
+				username: structuredTextToPlain(text),
+			} as unknown as TelegramRichText);
+		case "hashtag":
+			return asTelegramRichText({
+				type: "hashtag",
+				text: nested,
+				hashtag: structuredTextToPlain(text),
+			} as unknown as TelegramRichText);
+		case "cashtag":
+			return asTelegramRichText({
+				type: "cashtag",
+				text: nested,
+				cashtag: structuredTextToPlain(text),
+			} as unknown as TelegramRichText);
+		case "bot_command":
+			return asTelegramRichText({
+				type: "bot_command",
+				text: nested,
+				bot_command: structuredTextToPlain(text),
+			} as unknown as TelegramRichText);
+		default:
+			// Block-only entities do not belong inside a table cell. Preserve their text rather than
+			// silently inventing a different inline representation.
+			return text;
+	}
+}
+
+/** Convert the existing `format` entity representation to Telegram's recursive rich-text tree. */
+function formattableToStructuredText(value: FormattableString): StructuredRichText {
+	const entities: EntityRange[] = value.entities
+		.filter((entity) => entity.length > 0)
+		.map((entity) => ({
+			entity,
+			start: Math.max(0, entity.offset),
+			end: Math.min(value.text.length, entity.offset + entity.length),
+		}))
+		.filter((range) => range.end > range.start)
+		.sort((a, b) => a.start - b.start || b.end - a.end);
+
+	const renderRange = (start: number, end: number, scoped: EntityRange[]): StructuredRichText => {
+		const parts: StructuredRichText[] = [];
+		let cursor = start;
+		while (cursor < end) {
+			const opening = scoped
+				.filter((range) => range.start === cursor && range.end <= end)
+				.sort((a, b) => b.end - a.end)[0];
+			if (opening) {
+				const nested = scoped.filter(
+					(range) =>
+						range !== opening &&
+						range.start >= opening.start &&
+						range.end <= opening.end,
+				);
+				parts.push(
+					wrapStructuredEntity(
+						opening.entity,
+						renderRange(opening.start, opening.end, nested),
+					),
+				);
+				cursor = opening.end;
+				continue;
+			}
+
+			const nextStart = scoped
+				.filter((range) => range.start > cursor && range.start < end)
+				.reduce((next, range) => Math.min(next, range.start), end);
+			parts.push(value.text.slice(cursor, nextStart));
+			cursor = nextStart;
+		}
+		return richTextPart(parts);
+	};
+
+	return renderRange(0, value.text.length, entities);
+}
+
+function toStructuredRichText(value: StructuredRichInline): StructuredRichText {
+	if (value == null || value === false) return "";
+	if (value instanceof FormattableString) return formattableToStructuredText(value);
+	if (value instanceof RichString) {
+		const richMessage = value.toInputRichMessage();
+		if (richMessage.blocks !== undefined)
+			throw new TypeError(
+				"Structured rich blocks cannot contain nested structured blocks; use blocks([...]) for block composition.",
+			);
+		throw new TypeError(
+				"Structured rich blocks cannot contain Markdown RichString values; use format helpers or a structured inline value instead.",
+			);
+	}
+	if (typeof value === "string") return value;
+	if (Array.isArray(value)) return richTextPart(value.map(toStructuredRichText));
+	if (typeof value === "object" && value !== null && "type" in value)
+		return value as TelegramRichText;
+	return String(value);
+}
+
+/** A structured block which can be sent on its own or composed with `blocks([...])`. */
+export class RichBlockNode {
+	constructor(public readonly block: TelegramInputRichBlock) {}
+
+	get [RICH_STRING](): true {
+		return true;
+	}
+
+	toInputRichBlock(): TelegramInputRichBlock {
+		return this.block;
+	}
+
+	toInputRichMessage(): TelegramInputRichMessage {
+		return { blocks: [this.block] };
+	}
+
+	toString(): string {
+		return JSON.stringify(this.toInputRichMessage());
+	}
+
+	toJSON(): TelegramInputRichMessage {
+		return this.toInputRichMessage();
+	}
+}
+
+export type StructuredRichBlockInput = RichBlockNode | TelegramInputRichBlock;
+
+/** A complete structured rich message. */
+export class StructuredRichMessage {
+	constructor(
+		public readonly items: readonly StructuredRichBlockInput[],
+		public readonly options: RichOptions = {},
+	) {}
+
+	get [RICH_STRING](): true {
+		return true;
+	}
+
+	toInputRichMessage(): TelegramInputRichMessage {
+		return {
+			blocks: this.items.map((item) =>
+				item instanceof RichBlockNode ? item.toInputRichBlock() : item,
+			),
+			...(this.options.isRtl ? { is_rtl: true } : {}),
+			...(this.options.skipEntityDetection ? { skip_entity_detection: true } : {}),
+		};
+	}
+
+	toString(): string {
+		return JSON.stringify(this.toInputRichMessage());
+	}
+
+	toJSON(): TelegramInputRichMessage {
+		return this.toInputRichMessage();
+	}
+}
+
+export interface TableCellOptions {
+	/** Mark this cell as a header. The first row is inferred as headers by default. */
+	header?: boolean;
+	/** Number of columns occupied by this cell. */
+	colSpan?: number;
+	/** Number of rows occupied by this cell. */
+	rowSpan?: number;
+	align?: TableAlign;
+	valign?: TableValign;
+}
+
+export class TableCell {
+	constructor(
+		public readonly content: StructuredRichInline,
+		public readonly options: TableCellOptions = {},
+	) {}
+
+	toInputRichTableCell(defaults: {
+		align: TableAlign;
+		valign: TableValign;
+		header: boolean;
+	}): TelegramRichBlockTableCell {
+		const { colSpan, rowSpan, header, align, valign } = this.options;
+		for (const [name, span] of [
+			["colSpan", colSpan],
+			["rowSpan", rowSpan],
+		] as const) {
+			if (span !== undefined && (!Number.isInteger(span) || span < 1))
+				throw new RangeError(`${name} must be a positive integer`);
+		}
+		const text =
+			this.content == null || this.content === false
+				? undefined
+				: asTelegramRichText(toStructuredRichText(this.content));
+		return {
+			...(text === undefined ? {} : { text }),
+			...(header ?? defaults.header ? { is_header: true } : {}),
+			...(colSpan && colSpan > 1 ? { colspan: colSpan } : {}),
+			...(rowSpan && rowSpan > 1 ? { rowspan: rowSpan } : {}),
+			align: align ?? defaults.align,
+			valign: valign ?? defaults.valign,
+		};
+	}
+}
+
+export function cell(content: StructuredRichInline, options: TableCellOptions = {}): TableCell {
+	return new TableCell(content, options);
+}
+
+/** A table row. Omit cells covered by a previous row-spanning cell. */
+export type StructuredTableRow = readonly (StructuredRichInline | TableCell)[];
+
+export interface StructuredTableOptions {
+	bordered?: boolean;
+	striped?: boolean;
+	compact?: boolean;
+	caption?: StructuredRichInline;
+	align?: TableAlign | readonly TableAlign[];
+	valign?: TableValign | readonly TableValign[];
+	/** Defaults to the first row. Set `false` when the table has no header row. */
+	header?: boolean;
+}
+
+export interface StructuredTableConfig extends StructuredTableOptions {
+	rows: readonly StructuredTableRow[];
+}
+
+function columnOption<T>(value: T | readonly T[] | undefined, index: number, fallback: T): T {
+	if (Array.isArray(value)) return value[index] ?? fallback;
+	return (value as T | undefined) ?? fallback;
+}
+
+function structuredTable(config: StructuredTableConfig): RichBlockNode {
+	if (config.rows.length === 0) throw new RangeError("table() requires at least one row");
+	if (config.rows.some((row) => row.length === 0))
+		throw new RangeError("table() requires every row to contain at least one cell");
+	const defaults = {
+		align: "left" as TableAlign,
+		valign: "top" as TableValign,
+		header: config.header !== false,
+	};
+	// Keep a logical occupancy grid so per-column alignment remains correct when a previous row
+	// contains a row-spanning cell. The API accepts ragged rows precisely because spans account for
+	// the missing cells in subsequent rows.
+	const occupied = new Set<string>();
+	const slot = (row: number, column: number) => `${row}:${column}`;
+	const cells = config.rows.map((row, rowIndex) => {
+		let nextColumn = 0;
+		return row.reduce<TelegramRichBlockTableCell[]>((result, value) => {
+			while (occupied.has(slot(rowIndex, nextColumn))) nextColumn++;
+			const tableCell = value instanceof TableCell ? value : new TableCell(value);
+			const output = tableCell.toInputRichTableCell({
+				align: columnOption(config.align, nextColumn, defaults.align),
+				valign: columnOption(config.valign, nextColumn, defaults.valign),
+				header: defaults.header && rowIndex === 0,
+			});
+			const colspan = tableCell.options.colSpan ?? 1;
+			const rowspan = tableCell.options.rowSpan ?? 1;
+			for (let rowOffset = 0; rowOffset < rowspan; rowOffset++) {
+				for (let columnOffset = 0; columnOffset < colspan; columnOffset++) {
+					const cellSlot = slot(rowIndex + rowOffset, nextColumn + columnOffset);
+					if (occupied.has(cellSlot))
+						throw new RangeError("table cell spans overlap an existing cell");
+					occupied.add(cellSlot);
+				}
+			}
+			result.push(output);
+			nextColumn += colspan;
+			return result;
+		}, []);
+	});
+	const tableBlock: TelegramInputRichBlockTable = {
+		type: "table",
+		cells,
+		...(config.bordered ? { is_bordered: true } : {}),
+		...(config.striped ? { is_striped: true } : {}),
+		...(config.compact ? { is_compact: true } : {}),
+		...(config.caption == null || config.caption === false
+			? {}
+			: { caption: asTelegramRichText(toStructuredRichText(config.caption)) }),
+	};
+	return new RichBlockNode(tableBlock);
+}
+
+/** Native Telegram structured table. The first row is a header by default. */
+export function table(
+	rows: readonly StructuredTableRow[],
+	options?: StructuredTableOptions,
+): RichBlockNode;
+export function table(config: StructuredTableConfig): RichBlockNode;
+export function table(
+	first: readonly StructuredTableRow[] | StructuredTableConfig,
+	options: StructuredTableOptions = {},
+): RichBlockNode {
+	if (Array.isArray(first)) return structuredTable({ ...options, rows: first });
+	return structuredTable(first as StructuredTableConfig);
+}
+
+function structuredHeading(
+	level: 1 | 2 | 3 | 4 | 5 | 6,
+	content: StructuredRichInline,
+): RichBlockNode {
+	return new RichBlockNode({
+		type: "heading",
+		size: level,
+		text: asTelegramRichText(toStructuredRichText(content)),
+	});
+}
+
+function structuredParagraph(content: StructuredRichInline): RichBlockNode {
+	return new RichBlockNode({
+		type: "paragraph",
+		text: asTelegramRichText(toStructuredRichText(content)),
+	});
+}
+
+/** Wrap a raw Bot API block when a newly added Telegram block has no dedicated helper yet. */
+function structuredRaw(block: TelegramInputRichBlock): RichBlockNode {
+	return new RichBlockNode(block);
+}
+
+/** Compose native structured blocks. A single block node is also directly sendable. */
+export function blocks(
+	items: readonly StructuredRichBlockInput[],
+	options: RichOptions = {},
+): StructuredRichMessage {
+	return new StructuredRichMessage(items, options);
+}
+
+const structuredTableHelper = table;
+const structuredCellHelper = cell;
+
+export namespace blocks {
+	export const table = structuredTableHelper;
+	export const cell = structuredCellHelper;
+	export const heading = structuredHeading;
+	export const paragraph = structuredParagraph;
+	export const raw = structuredRaw;
 }
 
 /** A collapsible block (`<details>`). `open` expands it by default. Body may contain blocks. */
