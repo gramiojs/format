@@ -83,6 +83,9 @@
 		"dist"
 	],
 	"homepage": "https://gramio.dev/formatting.html",
+	"bugs": {
+		"url": "https://github.com/gramiojs/format/issues"
+	},
 	"keywords": [
 		"gramio",
 		"telegram",
