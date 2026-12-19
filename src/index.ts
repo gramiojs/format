@@ -153,6 +153,12 @@ export const blockquote: { (str: Stringable | null | undefined): FormattableStri
  */
 export const expandableBlockquote: { (str: Stringable | null | undefined): FormattableString; (strings: TemplateStringsArray, ...values: (Stringable | null | undefined)[]): FormattableString; } = buildFormatter("expandable_blockquote");
 
+/** Marks a TON blockchain address. */
+export const tonAddress = buildFormatter("ton_address");
+
+/** Marks a bank card number. */
+export const bankCardNumber = buildFormatter("bank_card_number");
+
 /**
  * Format text as `code`. Cannot be combined with any other format.
  * @example

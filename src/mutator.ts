@@ -14,7 +14,7 @@ type FormattableMethods = {
  * A set of methods that decompose the {@link FormattableString} into a string and
  * an array of [entities](https://core.telegram.org/bots/api#messageentity) for further sending to the Telegram Bot API
  *
- * @codegenerated from Telegram Bot API 10.3
+ * @codegenerated from Telegram Bot API 10.5
  */
 export const FormattableMap: FormattableMethods = {
 	sendMessage: (params) => {
@@ -162,6 +162,38 @@ export const FormattableMap: FormattableMethods = {
 		return params;
 	},
 	sendVideoNote: (params) => {
+		if (
+			params.reply_parameters !== undefined &&
+			"quote" in params.reply_parameters &&
+			isFormattableString(params.reply_parameters.quote)
+		) {
+			params.reply_parameters.quote_entities =
+				params.reply_parameters.quote.entities;
+			params.reply_parameters.quote = params.reply_parameters.quote.text;
+		}
+		return params;
+	},
+	sendWidget: (params) => {
+		if (isFormattableString(params.caption)) {
+			params.caption_entities = params.caption.entities;
+			params.caption = params.caption.text;
+		}
+		if (
+			params.reply_parameters !== undefined &&
+			"quote" in params.reply_parameters &&
+			isFormattableString(params.reply_parameters.quote)
+		) {
+			params.reply_parameters.quote_entities =
+				params.reply_parameters.quote.entities;
+			params.reply_parameters.quote = params.reply_parameters.quote.text;
+		}
+		return params;
+	},
+	sendSharedWidget: (params) => {
+		if (isFormattableString(params.caption)) {
+			params.caption_entities = params.caption.entities;
+			params.caption = params.caption.text;
+		}
 		if (
 			params.reply_parameters !== undefined &&
 			"quote" in params.reply_parameters &&
@@ -383,6 +415,17 @@ export const FormattableMap: FormattableMethods = {
 		if (
 			"input_message_content" in params.result &&
 			params.result.input_message_content !== undefined &&
+			"caption" in params.result.input_message_content &&
+			isFormattableString(params.result.input_message_content.caption)
+		) {
+			params.result.input_message_content.caption_entities =
+				params.result.input_message_content.caption.entities;
+			params.result.input_message_content.caption =
+				params.result.input_message_content.caption.text;
+		}
+		if (
+			"input_message_content" in params.result &&
+			params.result.input_message_content !== undefined &&
 			"rich_message" in params.result.input_message_content &&
 			params.result.input_message_content.rich_message.blocks?.length
 		)
@@ -556,6 +599,22 @@ export const FormattableMap: FormattableMethods = {
 		}
 		return params;
 	},
+	verifyUser: (params) => {
+		if (isFormattableString(params.custom_description)) {
+			params.custom_description_entities =
+				params.custom_description.entities;
+			params.custom_description = params.custom_description.text;
+		}
+		return params;
+	},
+	verifyChat: (params) => {
+		if (isFormattableString(params.custom_description)) {
+			params.custom_description_entities =
+				params.custom_description.entities;
+			params.custom_description = params.custom_description.text;
+		}
+		return params;
+	},
 	postStory: (params) => {
 		if (isFormattableString(params.caption)) {
 			params.caption_entities = params.caption.entities;
@@ -590,6 +649,17 @@ export const FormattableMap: FormattableMethods = {
 				params.result.input_message_content.message_text.entities;
 			params.result.input_message_content.message_text =
 				params.result.input_message_content.message_text.text;
+		}
+		if (
+			"input_message_content" in params.result &&
+			params.result.input_message_content !== undefined &&
+			"caption" in params.result.input_message_content &&
+			isFormattableString(params.result.input_message_content.caption)
+		) {
+			params.result.input_message_content.caption_entities =
+				params.result.input_message_content.caption.entities;
+			params.result.input_message_content.caption =
+				params.result.input_message_content.caption.text;
 		}
 		if (
 			"input_message_content" in params.result &&
@@ -773,6 +843,17 @@ export const FormattableMap: FormattableMethods = {
 				params.result.input_message_content.message_text.entities;
 			params.result.input_message_content.message_text =
 				params.result.input_message_content.message_text.text;
+		}
+		if (
+			"input_message_content" in params.result &&
+			params.result.input_message_content !== undefined &&
+			"caption" in params.result.input_message_content &&
+			isFormattableString(params.result.input_message_content.caption)
+		) {
+			params.result.input_message_content.caption_entities =
+				params.result.input_message_content.caption.entities;
+			params.result.input_message_content.caption =
+				params.result.input_message_content.caption.text;
 		}
 		if (
 			"input_message_content" in params.result &&
@@ -1508,6 +1589,23 @@ export const FormattableMap: FormattableMethods = {
 								entities:
 									x.input_message_content.message_text
 										.entities,
+							},
+						}
+					: x,
+			);
+		if (params.results.length)
+			params.results = params.results.map((x) =>
+				"input_message_content" in x &&
+				x.input_message_content !== undefined &&
+				"caption" in x.input_message_content &&
+				isFormattableString(x.input_message_content.caption)
+					? {
+							...x,
+							input_message_content: {
+								...x.input_message_content,
+								caption: x.input_message_content.caption.text,
+								caption_entities:
+									x.input_message_content.caption.entities,
 							},
 						}
 					: x,

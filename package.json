@@ -1,13 +1,13 @@
 {
 	"name": "@gramio/format",
-	"version": "0.12.1",
+	"version": "0.13.0",
 	"repository": {
 		"type": "git",
 		"url": "git+https://github.com/gramiojs/format.git"
 	},
 	"main": "./dist/index.js",
 	"dependencies": {
-		"@gramio/types": "^10.3.1"
+		"@gramio/types": "^10.5.0"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.4.14",
