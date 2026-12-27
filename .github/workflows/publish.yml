@@ -35,7 +35,7 @@ jobs:
               run: bunx tsc --noEmit
 
             - name: Publish package to JSR
-              run: bunx jsr publish --allow-dirty
+              run: bunx jsr publish --allow-dirty --unstable-sloppy-imports
 
             - name: Setup Node for npm trusted publishing
               uses: actions/setup-node@v6
