@@ -5,7 +5,7 @@
     "": {
       "name": "@gramio/format",
       "dependencies": {
-        "@gramio/types": "^10.3.1",
+        "@gramio/types": "^10.5.0",
       },
       "devDependencies": {
         "@biomejs/biome": "^2.4.14",
@@ -101,7 +101,7 @@
 
     "@gramio/schema-parser": ["@gramio/schema-parser@1.2.0", "", { "dependencies": { "cheerio": "^1.0.0", "turndown": "^7.2.0" } }, "sha512-uOyLdLw6lI6O3LoBMlW75MGA4U/qSYqJ+AUEHe/lIbcbUo7qbek6w7jZzTcVSREBolRTJq89DVs927Mgi/dP4Q=="],
 
-    "@gramio/types": ["@gramio/types@10.3.1", "", {}, "sha512-K4q9QRMSpHc+B73Vxvf/Xhcbw4VlCoWH2fCUcUWT378yGvpo1i89CqOysj1ZEr4u4LdefPKxVF6b6JDVw9TYDA=="],
+    "@gramio/types": ["@gramio/types@10.5.0", "", {}, "sha512-FethPq2fc4g2MjWWaMayw0M+LgEN7w57ZIBkUwvG8EpfyupNjxDDTXlnKf6gfXAwyK7OUigWi3/Ua+Dq222n9A=="],
 
     "@jridgewell/sourcemap-codec": ["@jridgewell/sourcemap-codec@1.5.5", "", {}, "sha512-cYQ9310grqxueWbl+WuIUIaiUaDcj7WOq5fVhEljNVgRfOUhY9fy2zTvfoqWsnebh8Sl70VScFbICvJnLKB0Og=="],
 

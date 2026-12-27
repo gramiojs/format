@@ -718,6 +718,10 @@ function wrapStructuredEntity(
 				text: nested,
 				phone_number: structuredTextToPlain(text),
 			} as unknown as TelegramRichText);
+		case "ton_address":
+			return { type: "ton_address", text: nested, address: structuredTextToPlain(text) };
+		case "bank_card_number":
+			return { type: "bank_card_number", text: nested, bank_card_number: structuredTextToPlain(text) };
 		case "mention":
 			return asTelegramRichText({
 				type: "mention",
@@ -1123,6 +1127,11 @@ function structuredUrl(content: StructuredRichInline, url: string): TelegramRich
 	return { type: "url", text: structuredInlineText(content), url };
 }
 
+/** A TON blockchain address with explicitly formatted display text. */
+function structuredTonAddress(content: StructuredRichInline, address: string): TelegramRichText {
+	return { type: "ton_address", text: structuredInlineText(content), address };
+}
+
 function structuredEmail(content: StructuredRichInline, emailAddress: string): TelegramRichText {
 	return { type: "email_address", text: structuredInlineText(content), email_address: emailAddress };
 }
@@ -1318,10 +1327,10 @@ function visitStructuredRichBlock(
 			if (typeof block.expression === "string") stats.textBytes += utf8Length(block.expression);
 			break;
 		case "blockquote":
+		case "expandable_blockquote":
 			visitBlocks(block.blocks);
 			visitText(block.credit);
 			break;
-		case "expandable_blockquote":
 		case "pullquote":
 			visitText(block.text);
 			visitText(block.credit);
@@ -1440,12 +1449,12 @@ function structuredBlockquote(
 }
 
 function structuredExpandableBlockquote(
-	content: StructuredRichInline,
+	content: NativeRichBlockContent,
 	options: StructuredRichBlockCaptionOptions = {},
 ): RichBlockNode {
 	return new RichBlockNode({
 		type: "expandable_blockquote",
-		text: structuredInlineText(content),
+		blocks: structuredBlockContent(content),
 		...(options.credit == null || options.credit === false
 			? {}
 			: { credit: structuredInlineText(options.credit) }),
@@ -2047,6 +2056,7 @@ export namespace blocks {
 	export const dateTime = structuredDateTime;
 	export const textMention = structuredTextMention;
 	export const customEmoji = structuredCustomEmoji;
+	export const tonAddress = structuredTonAddress;
 	export const url = structuredUrl;
 	export const link = structuredUrl;
 	export const email = structuredEmail;
