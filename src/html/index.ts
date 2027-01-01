@@ -17,11 +17,45 @@ import {
 const ELEMENT_NODE = 1;
 const TEXT_NODE = 3;
 
+const BLOCK_TAGS = new Set([
+	"P", "DIV", "BLOCKQUOTE", "PRE", "UL", "OL", "LI",
+	"H1", "H2", "H3", "H4", "H5", "H6",
+]);
+
+function joinNodes(nodes: Node[], blockSeparator = ""): FormattableString {
+	const parts: (string | FormattableString)[] = [];
+	let previousTag = "";
+	let pendingSpace = false;
+
+	for (const node of nodes) {
+		// Defer whitespace until we know whether it separates inline content.
+		if (node.nodeType === TEXT_NODE && /^[\t\n\f\r ]+$/.test(node.rawText)) {
+			pendingSpace = true;
+			continue;
+		}
+
+		const part = processNode(node);
+		if (!part) continue;
+		const tag = node.nodeType === ELEMENT_NODE ? (node as HTMLElement).tagName : "";
+
+		if (parts.length) {
+			if (BLOCK_TAGS.has(previousTag) || BLOCK_TAGS.has(tag)) {
+				parts.push(blockSeparator);
+			} else if (pendingSpace && previousTag !== "BR" && tag !== "BR") {
+				parts.push(" ");
+			}
+		}
+
+		parts.push(part);
+		previousTag = tag;
+		pendingSpace = false;
+	}
+
+	return join(parts, "");
+}
+
 function joinChildren(el: HTMLElement): FormattableString {
-	const nodes = el.childNodes
-		.map(processNode)
-		.filter(Boolean) as FormattableString[];
-	return join(nodes, (x) => x, "");
+	return joinNodes(el.childNodes);
 }
 
 function processListNode(
@@ -55,10 +89,7 @@ function processListNode(
 				contentNodes.push(child);
 			}
 
-			const contentParts = contentNodes
-				.map(processNode)
-				.filter(Boolean) as FormattableString[];
-			const content = join(contentParts, (x) => x, "");
+			const content = joinNodes(contentNodes);
 
 			let result: FormattableString = format`${bullet} ${content}`;
 
@@ -78,7 +109,6 @@ function processListNode(
 
 function processNode(node: Node): FormattableString | null {
 	if (node.nodeType === TEXT_NODE) {
-		if (!node.rawText.trim()) return null;
 		return formatSaveIndents`${node.text}`;
 	}
 
@@ -170,8 +200,5 @@ const PARSE_OPTIONS = {
  */
 export function htmlToFormattable(html: string): FormattableString {
 	const root = parse(html, PARSE_OPTIONS);
-	const children = root.childNodes
-		.map(processNode)
-		.filter(Boolean) as FormattableString[];
-	return join(children, (x) => x, "\n\n");
+	return joinNodes(root.childNodes, "\n\n");
 }
