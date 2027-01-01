@@ -198,6 +198,42 @@ describe("htmlToFormattable", () => {
 		);
 	});
 
+	test("preserves the space and offsets between inline elements", () => {
+		const actual = htmlToFormattable(
+			"<p><strong>Hello</strong> <em>world</em></p>",
+		);
+		expect(actual.text).toBe("Hello world");
+		expect(actual.entities).toEqual([
+			{ type: "bold", offset: 0, length: 5 },
+			{ type: "italic", offset: 6, length: 5 },
+		]);
+	});
+
+	test("keeps root inline elements together and separates blocks", () => {
+		const actual = htmlToFormattable(
+			"<b>one</b> <i>two</i><u>!</u>\n  <p>Next</p>",
+		);
+		expect(actual.text).toBe("one two!\n\nNext");
+	});
+
+	test("counts inline whitespace in list item offsets", () => {
+		const actual = htmlToFormattable(
+			"<ul>\n  <li><b>𠮷</b>\n    <i>two</i></li>\n</ul>",
+		);
+		expect(actual.text).toBe("- 𠮷 two");
+		expect(actual.entities).toEqual([
+			{ type: "bold", offset: 2, length: 2 },
+			{ type: "italic", offset: 5, length: 3 },
+		]);
+	});
+
+	test("ignores indentation at block edges and around line breaks", () => {
+		const actual = htmlToFormattable(
+			"\n  <p>\n    <b>a</b> <br> <i>b</i>\n  </p>\n  <p>c</p>\n",
+		);
+		expect(actual.text).toBe("a\nb\n\nc");
+	});
+
 	test("entities have correct offsets for paragraph with mixed formatting", () => {
 		const actual = htmlToFormattable(
 			"<p><strong>Hello</strong> world</p>",
